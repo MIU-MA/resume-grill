@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import { BossBatchHistory } from './BossBatchHistory'
-import { BrowserSimulationHistory } from './BrowserSimulationHistory'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useSessionState } from '@/hooks/use-session-state'
@@ -64,7 +63,6 @@ export function ApplicationHistoryView({ entries, progress, selectedId, loading 
     </div>
 
     <BossBatchHistory />
-    <BrowserSimulationHistory />
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,440px)] max-[1080px]:block max-[1080px]:overflow-y-auto">
       <div className={`min-h-0 overflow-y-auto max-[1080px]:overflow-visible ${detailOpen && selected ? 'max-[1080px]:hidden' : ''}`}>
         <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_86px_104px_116px_36px] items-center gap-2 border-b border-line bg-surface-soft px-4 py-2 text-meta text-text-tertiary max-[760px]:grid-cols-[minmax(0,1fr)_86px_36px]">

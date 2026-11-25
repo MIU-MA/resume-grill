@@ -8,7 +8,6 @@ import { chromium } from 'playwright-core'
 import { tsImport } from 'tsx/esm/api'
 
 const { createBossBatch } = await tsImport('../src/browser-agent/boss-batch.ts', import.meta.url)
-const { createBossSimulation } = await tsImport('../src/browser-agent/boss-simulation.ts', import.meta.url)
 const { runBossComposer, inspectBossComposerDocument } = await tsImport('../src/browser-agent/boss-composer.ts', import.meta.url)
 const { createBossDraftSession } = await tsImport('../src/browser-agent/boss-draft-session.ts', import.meta.url)
 const { inspectBossDetail } = await tsImport('../src/browser-agent/boss-inspection.ts', import.meta.url)
@@ -49,7 +48,7 @@ export function previewRequestAllowed(address, method, type) {
     && ['zhipin.com', 'zhipin.cn', 'bosszhipin.com', 'kanzhun.com'].some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))
 }
 
-export async function createBossPreview({ port = 4327, fixture = false, headless = false, stream = true, attach, deferConnect = false, draftTest = false, autoOpenBoss = true, deliveryDirectory = resolve(root, '.boss-agent/boss-batches'), simulationDirectory = resolve(root, '.boss-agent/simulations') } = {}) {
+export async function createBossPreview({ port = 4327, fixture = false, headless = false, stream = true, attach, deferConnect = false, draftTest = false, autoOpenBoss = true, deliveryDirectory = resolve(root, '.boss-agent/boss-batches') } = {}) {
   const viewport = { width: 1280, height: 800 }
   if (typeof attach === 'string' && attach !== 'ego:') {
     const address = new URL(attach)
@@ -61,7 +60,6 @@ export async function createBossPreview({ port = 4327, fixture = false, headless
   const html = (await readFile(resolve(root, 'examples/boss-browser-preview.html'), 'utf8')).replaceAll('__SESSION_TOKEN__', token).replaceAll('__READ_ONLY__', String(!!attach))
   let browser, context, page, cdp, frame, frameAt = 0, frameCount = 0, inputBusy = false, lastError = ''
   const blocked = [], responses = [], navigations = []
-  const simulations = createBossSimulation(simulationDirectory)
   const deliveries = createBossBatch(deliveryDirectory, () => attach && !inputBusy && browser?.isConnected() && page && !page.isClosed() ? { browser, source: page } : undefined, running => { inputBusy = running })
   const draftSession = createBossDraftSession()
   const candidates = new Map()
@@ -122,14 +120,6 @@ export async function createBossPreview({ port = 4327, fixture = false, headless
         reply(200, await deliveries.prepareRemaining(req.url.split('/')[2])); return
       }
       if (req.method === 'POST' && /^\/boss-batch\/[a-f0-9-]{36}\/stop$/.test(req.url)) { deliveries.stop(req.url.split('/')[2]); reply(202, { ok: true }); return }
-      if (req.method === 'POST' && req.url === '/simulation') {
-        let size = 0; const chunks = []
-        for await (const chunk of req) { size += chunk.length; if (size > 15 * 1024 * 1024) throw new Error('模拟输入过大'); chunks.push(chunk) }
-        const result = await simulations.start(JSON.parse(Buffer.concat(chunks).toString('utf8')))
-        reply(202, result); return
-      }
-      if (req.method === 'GET' && /^\/simulation\/[a-f0-9-]{36}$/.test(req.url)) { reply(200, await simulations.status(req.url.split('/')[2])); return }
-      if (req.method === 'POST' && /^\/simulation\/[a-f0-9-]{36}\/stop$/.test(req.url)) { simulations.stop(req.url.split('/')[2]); reply(202, { ok: true }); return }
       if (req.method === 'GET' && req.url === '/live-frame') {
         const requestedPage = viewPage()
         const address = requestedPage?.url()
@@ -391,7 +381,6 @@ export async function createBossPreview({ port = 4327, fixture = false, headless
   const close = async () => {
     closing = true
     await deliveries.close()
-    await simulations.close()
     await disconnectBrowser()
     server.closeAllConnections(); await new Promise(done => server.close(done))
   }
@@ -476,7 +465,7 @@ export async function createBossPreview({ port = 4327, fixture = false, headless
       await preparePage()
     }
     console.log(`工作台入口（含本次连接凭据，请勿分享）：http://localhost:3000/boss#boss-token=${token}&boss-origin=${encodeURIComponent(origin)}`)
-    console.log(`BOSS 浏览器连接：${origin}\n${attach === 'ego:' ? '点击连接后在 ego 独立任务空间打开 BOSS，登录由用户手动完成。' : attach ? '点击连接并在 Chrome 允许授权后，会自动打开或复用 BOSS；多个页面时再选择。' : '专用浏览器已打开，登录由用户手动完成。'}批量投递只会在工作台整批确认后执行；诊断和模拟不会发送。`)
+    console.log(`BOSS 浏览器连接：${origin}\n${attach === 'ego:' ? '点击连接后在 ego 独立任务空间打开 BOSS，登录由用户手动完成。' : attach ? '点击连接并在 Chrome 允许授权后，会自动打开或复用 BOSS；多个页面时再选择。' : '专用浏览器已打开，登录由用户手动完成。'}批量投递只会在工作台整批确认后执行；诊断只读。`)
     return { origin, get page() { return page }, get context() { return context }, close, blocked, token }
   } catch (error) { await close(); throw error }
 }

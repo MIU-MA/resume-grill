@@ -3,11 +3,16 @@ import { matchesJob, searchKeywords } from '../../../../domain/job-search.ts'
 
 import type { BossJob } from '../../../../domain/boss-search.ts'
 
+export const bossGreetingTemplateSchema = z.string().trim().max(600).refine(
+  value => !/\{[^{}]+\}/.test(value.replace(/\{(岗位|公司|经历)\}/g, '')),
+  '招呼语仅支持 {岗位}、{公司}、{经历} 三个占位符',
+)
+
 export const bossPreparationSchema = z.object({
   readId: z.string().min(1),
   target: z.string().trim().min(1, '请填写岗位方向').max(120),
   resumeText: z.string().trim().min(10, '请提供已有简历中的相关经历').max(30000),
-  greetingTemplate: z.string().trim().max(600).optional().default(''),
+  greetingTemplate: bossGreetingTemplateSchema.optional().default(''),
   selectedUrls: z.array(z.url()).max(30).optional(),
   images: z.array(z.object({
     name: z.string().min(1).max(180), type: z.enum(['image/png', 'image/jpeg']),
@@ -49,10 +54,10 @@ export function prepareBossApplications(jobs: BossJob[], input: z.infer<typeof b
     const terms = [...new Set([...keywords, ...((job.description ?? '').match(/[a-z][a-z0-9+#.-]{1,30}/gi) ?? [])])].map(term => term.toLowerCase())
     const evidence = lines.map(line => ({ line, score: terms.filter(term => line.toLowerCase().includes(term)).length })).filter(item => item.score > 0).sort((a, b) => b.score - a.score)[0]?.line ?? ''
     const quote = evidence ? `${evidence}${/[。！？!?]$/.test(evidence) ? '' : '。'}` : ''
-    const template = input.greetingTemplate || `你好，想应聘{岗位}。{经历}${input.images.length ? '简历附在下面，方便聊聊吗？' : '方便聊聊吗？'}`
+    const template = input.greetingTemplate || '你好，想了解一下{岗位}这个机会，方便聊两句吗？'
     const fields: Record<string, string> = { 岗位: job.title, 公司: job.company || '贵公司', 经历: quote }
     const greeting = template.replace(/\{(岗位|公司|经历)\}/g, (_, key: string) => fields[key])
-    if (/\{[^{}]+\}/.test(greeting)) throw new Error('招呼语仅支持 {岗位}、{公司}、{经历} 三个占位符')
+    if (greeting.length > 1000) throw new Error('填入岗位和经历后，招呼语超过 1000 字，请缩短模板。')
     prepared.push({
       ...job, greeting, evidence, status: input.images.length ? 'prepared' : 'needs-image',
       checks: [job.descriptionSource === 'detail' ? '已读取并核对岗位详情，建议仍需人工确认' : '仅根据当前页面的岗位信息筛选，完整 JD 仍需核对', ...(!evidence ? ['简历中未找到对应经历，请手动核对招呼语'] : []), ...(!input.images.length ? ['尚未选择简历图片'] : [])],

@@ -5,11 +5,12 @@ import type { BossBrowserReader } from './boss-reader.ts'
 import { createBrowserBatch, validateBrowserBatch } from './browser-batch.ts'
 import { runApplicationQueue } from './application-queue.ts'
 import { createBossDeliveryAdapter } from './boss-delivery-adapter.ts'
-import type { BrowserRun, SimulationBatch, BossBatchPreview } from '../domain/browser-application.ts'
+import type { BrowserRun, BrowserBatch, BossBatchPreview } from '../domain/browser-application.ts'
+import { BOSS_BATCH_LIMIT } from '../domain/boss-search.ts'
 type Page = Parameters<Parameters<BossBrowserReader['withJobPage']>[2]>[0]
 type Context = { browser: BossBrowserReader; source: Page }
 export function createBossBatch(directory: string, current: () => Context | undefined, onRunning: (running: boolean) => void) {
-  const previews = new Map<string, { batch: SimulationBatch; context: Context; expires: number; started?: Promise<BrowserRun> }>()
+  const previews = new Map<string, { batch: BrowserBatch; context: Context; expires: number; started?: Promise<BrowserRun> }>()
   const contexts = new Map<string, Context>()
   let live: ReturnType<typeof createBossDeliveryAdapter> | undefined
   const claims = join(directory, 'contact-claims')
@@ -75,10 +76,10 @@ export function createBossBatch(directory: string, current: () => Context | unde
       // deliberately left for review; a new batch must never replay their steps.
       const untouched = run.tasks.filter(task => task.state === 'queued' && task.steps.every(step => step.state === 'pending'))
       if (!untouched.length) throw new Error('没有完全未执行的岗位，不会重发已联系或待核对的岗位')
-      const images: SimulationBatch['images'] = []
+      const images: BrowserBatch['images'] = []
       const original = run.tasks[0]?.steps.filter(step => step.kind === 'image') ?? []
       for (const [index, step] of original.entries()) {
-        let image: SimulationBatch['images'][number] | undefined
+        let image: BrowserBatch['images'][number] | undefined
         for (const [extension, type] of [['png', 'image/png'], ['jpg', 'image/jpeg']] as const) {
           const path = join(directory, run.id, 'images', `${index}.${extension}`)
           try {
@@ -100,7 +101,7 @@ export function createBossBatch(directory: string, current: () => Context | unde
       const skipped = batch.jobs.filter(job => isBlocked(job.url)).map(job => ({ url: job.url, title: job.title, reason: '本机已有联系记录或待核对结果，已排除以避免重复联系' }))
       batch.jobs = batch.jobs.filter(job => !isBlocked(job.url))
       if (!batch.jobs.length) throw new Error('本批岗位均已有联系记录或待核对结果，请先检查投递记录。')
-      if (batch.jobs.length > 10) throw new Error('每批最多 10 个岗位，请减少勾选数量')
+      if (batch.jobs.length > BOSS_BATCH_LIMIT) throw new Error(`每批最多 ${BOSS_BATCH_LIMIT} 个岗位，请减少勾选数量`)
       if (batch.jobs.some(job => !job.company.trim())) throw new Error('请先补齐岗位公司名称并核对 JD')
       for (const [key, entry] of previews) if (entry.expires < Date.now()) previews.delete(key)
       if (previews.size >= 30) throw new Error('待核对批次过多，请稍后重试')

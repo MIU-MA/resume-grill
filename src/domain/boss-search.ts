@@ -1,3 +1,5 @@
+export const BOSS_BATCH_LIMIT = 10
+
 export type BossJob = { title: string; company: string; salary: string; url: string; description?: string; descriptionSource?: 'detail' }
 
 export type BossJobRead =

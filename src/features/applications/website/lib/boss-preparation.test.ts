@@ -15,7 +15,7 @@ describe('BOSS 投递内容准备', () => {
     const resumeText = '专业技能\n• AI Agent 开发 熟悉 Prompt 工程与多步 Agent 编排，能控制上下文长度、解析 SSE 增量响应，用 Zod 校验模型输出并\n核对引用来源。\n• TypeScript ' + '很长的描述'.repeat(80) + '。'
     const result = prepareBossApplications([{ ...jobs[0], title: 'AI Agent 开发实习', description: 'TypeScript Agent Zod' }], input({ target: 'Agent', resumeText }))
     expect(result.prepared[0].evidence).toContain('并核对引用来源。')
-    expect(result.prepared[0].greeting).not.toContain('并。')
+    expect(result.prepared[0].greeting).not.toContain('AI Agent 开发 熟悉 Prompt 工程')
     expect(result.prepared[0].evidence.length).toBeLessThanOrEqual(180)
   })
   it('复用岗位别名筛选，并按招呼语、简历图片的顺序生成预览，不标记已发送', () => {
@@ -23,6 +23,7 @@ describe('BOSS 投递内容准备', () => {
     expect(result.prepared).toHaveLength(1)
     expect(result.prepared[0].evidence).toBe(input().resumeText)
     expect(result.prepared[0].greeting).toContain('Full Stack Developer')
+    expect(result.prepared[0].greeting).not.toContain(input().resumeText)
     expect(result.prepared[0].steps.map(step => step.type)).toEqual(['greeting', 'resume-image'])
     expect(result.skipped).toMatchObject([{ title: '前端开发', reason: '岗位方向不匹配' }])
     expect(result.sent).toBe(0)

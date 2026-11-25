@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { simulationBatchSchema, type BrowserRun, type BrowserRunSummary, type BrowserTask, type SimulationBatch } from '../domain/browser-application.ts'
-type Options = { mode: BrowserRun['mode']; tasks?: (batch: SimulationBatch) => BrowserTask[]; execute: (batch: SimulationBatch, run: BrowserRun, save: (value: BrowserRun) => Promise<void>, stopped: () => boolean) => Promise<void> }
+import { browserBatchSchema, type BrowserRun, type BrowserRunSummary, type BrowserTask, type BrowserBatch } from '../domain/browser-application.ts'
+type Options = { mode: BrowserRun['mode']; tasks?: (batch: BrowserBatch) => BrowserTask[]; execute: (batch: BrowserBatch, run: BrowserRun, save: (value: BrowserRun) => Promise<void>, stopped: () => boolean) => Promise<void> }
 export function validateBrowserBatch(value: unknown) {
-  const batch = simulationBatchSchema.parse(value)
+  const batch = browserBatchSchema.parse(value)
   if (new Set(batch.images.map(image => image.sha256)).size !== batch.images.length) throw new Error('存在重复图片，请移除重复文件')
   let total = 0
   for (const image of batch.images) {
