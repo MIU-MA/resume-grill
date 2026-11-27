@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { getClientIp, rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
+import { rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
 
 export const runtime = 'nodejs'
@@ -42,7 +42,7 @@ function copiesResume(greeting: string, resume: string, names: string[]) {
 }
 
 export async function POST(request: Request) {
-  const limit = rateLimit(getClientIp(request))
+  const limit = rateLimit()
   const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
     NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
   if (!limit.ok) return json({ error: `请求过于频繁，请 ${limit.retryAfter} 秒后重试。` }, 429, { 'Retry-After': String(limit.retryAfter) })

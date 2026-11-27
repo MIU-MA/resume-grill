@@ -1,5 +1,5 @@
 import type { ZodType } from 'zod'
-import { assertAllowedBaseUrl } from '@/lib/url-guard'
+import { fetchModel, ModelAddressError } from '@/lib/url-guard'
 
 export type LlmConfig = {
   baseUrl: string
@@ -38,7 +38,6 @@ export async function llmStructured<T>(
     throw new Error('还没有设置模型，请在模型设置里填写接口地址、Key 和模型名称。')
   }
 
-  await assertAllowedBaseUrl(resolved.baseUrl)
 
   const body: Record<string, unknown> = {
     model: resolved.model,
@@ -55,9 +54,9 @@ export async function llmStructured<T>(
   // MiniMax's compatible endpoint doesn't document JSON mode. The prompt and Zod still enforce JSON.
   if (/^MiniMax-M/i.test(modelId)) delete body.response_format
 
-  let res: Response
+  let res: Awaited<ReturnType<typeof fetchModel>>
   try {
-    res = await fetch(`${resolved.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    res = await fetchModel(resolved.baseUrl, 'chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -67,6 +66,7 @@ export async function llmStructured<T>(
       signal: options?.signal,
     })
   } catch (error) {
+    if (error instanceof ModelAddressError) throw error
     if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
       throw new Error('模型请求超时，请稍后重试或缩短输入。')
     }
@@ -74,8 +74,8 @@ export async function llmStructured<T>(
   }
 
   if (!res.ok) {
-    const detail = await res.text()
-    throw new Error(`模型请求失败（${res.status}）：${detail.slice(0, 200)}`)
+    await res.body?.cancel()
+    throw new Error(`模型请求失败（${res.status}），请检查模型名、Key 和服务状态。`)
   }
 
   const data = (await res.json()) as {

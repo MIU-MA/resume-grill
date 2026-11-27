@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { attachClaimIds, compactAnalysisSchema, computeTestPriority, repairCompactAnalysis, resumeAnalysisSchema } from '@/domain/resume-schema'
 import { ANALYZE_SYSTEM_PROMPT, buildAnalyzeUserPrompt } from '@/features/resume/lib/prompts'
-import { ANALYZE_TIMEOUT, MAX_RAWTEXT, getClientIp, rateLimit, withTimeout } from '@/lib/server-limits'
+import { ANALYZE_TIMEOUT, MAX_RAWTEXT, rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
 import { mockAnalyze } from '@/providers/mock'
 import { isExcludedClaimContent } from '@/domain/claim-filter'
@@ -27,18 +27,16 @@ const requestSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const limit = rateLimit(ip)
+  const limit = rateLimit()
   if (!limit.ok) {
     return NextResponse.json({ error: `请求过于频繁，请 ${limit.retryAfter} 秒后再试` }, { status: 429 })
   }
 
   let body: z.infer<typeof requestSchema>
   try {
-    body = requestSchema.parse(await request.json())
+    body = requestSchema.parse(await readLimitedJson(request, 1_000_000))
   } catch (error) {
-    const message = error instanceof Error ? error.message : '请求参数不合法'
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: error instanceof RangeError ? '请求内容过大，请缩短输入后重试。' : '请检查简历内容（最多 20,000 字）、岗位要求和待分析条目。' }, { status: error instanceof RangeError ? 413 : 400 })
   }
 
   try {

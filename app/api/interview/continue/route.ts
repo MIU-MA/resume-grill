@@ -5,7 +5,7 @@ import { interviewContextSchema } from '@/domain/interview-context'
 import { interviewActionSchema, interviewRoundSchema, interviewContinueSchema } from '@/domain/interview-schema'
 import { INTERVIEW_CONTINUE_SYSTEM, buildInterviewContinueUser } from '@/features/interview/lib/interview-prompts'
 import { sanitizeCoverage } from '@/domain/coverage'
-import { INTERVIEW_TIMEOUT, MAX_ANSWER, MAX_TURNS, getClientIp, rateLimit, withTimeout } from '@/lib/server-limits'
+import { INTERVIEW_TIMEOUT, MAX_ANSWER, MAX_TURNS, rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
 import { MAX_INTERVIEW_ROUNDS, mergeCoveredPoints, shouldFinishInterview } from '@/domain/interview-state'
 
@@ -33,18 +33,16 @@ const requestSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const limit = rateLimit(ip)
+  const limit = rateLimit()
   if (!limit.ok) {
     return NextResponse.json({ error: `请求过于频繁，请 ${limit.retryAfter} 秒后再试` }, { status: 429 })
   }
 
   let body: z.infer<typeof requestSchema>
   try {
-    body = requestSchema.parse(await request.json())
+    body = requestSchema.parse(await readLimitedJson(request, 4 * 1024 * 1024))
   } catch (error) {
-    const message = error instanceof Error ? error.message : '请求参数不合法'
-    return NextResponse.json({ error: message }, { status: 400 })
+    return NextResponse.json({ error: error instanceof RangeError ? '请求内容过大，请缩短输入后重试。' : '请检查当前回答、面试记录和简历条目。' }, { status: error instanceof RangeError ? 413 : 400 })
   }
 
   try {

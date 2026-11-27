@@ -1,20 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { fetchModel } from '@/lib/url-guard'
 import { z } from 'zod'
 import { llmStructured, parseModelJson } from './openai-compatible'
 
-vi.mock('@/lib/url-guard', () => ({ assertAllowedBaseUrl: vi.fn().mockResolvedValue(undefined) }))
-
-afterEach(() => { vi.unstubAllGlobals() })
+vi.mock('@/lib/url-guard', async original => ({ ...await original<typeof import('@/lib/url-guard')>(), fetchModel: vi.fn() }))
 
 describe('model output limits', () => {
   const config = { baseUrl: 'https://provider.example/v1', apiKey: 'test-key', model: 'test-model' }
   it.each(['gpt-6-luna', 'openai/gpt-6.1-sol', 'kimi-k3.1-pro', 'MiniMax-M3.1-Flash'])('新型号 %s 不发送固定采样参数，保留原型号', async model => {
     const fetchMock = vi.fn(async () => Response.json({ choices: [{ message: { content: '{"ok":true}' } }] }))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(fetchModel).mockImplementationOnce(fetchMock)
     await llmStructured('只输出 JSON', '检查', z.object({ ok: z.boolean() }), { ...config, baseUrl: config.baseUrl + '/', model })
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, endpoint, init] = fetchMock.mock.calls[0]
     const body = JSON.parse(init.body)
-    expect(url).toBe(config.baseUrl + '/chat/completions')
+    expect(url).toBe(config.baseUrl + '/')
+    expect(endpoint).toBe('chat/completions')
     expect(body.model).toBe(model)
     expect(body).not.toHaveProperty('temperature')
     if (model.startsWith('MiniMax')) expect(body).not.toHaveProperty('response_format')
@@ -24,10 +24,10 @@ describe('model output limits', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       choices: [{ finish_reason: 'stop', message: { content: '{"summary":"完整结果"}' } }],
     })))
-    vi.stubGlobal('fetch', fetchMock)
+    vi.mocked(fetchModel).mockImplementationOnce(fetchMock)
     const input = '详细经历'.repeat(1500) + '\n最后一段：负责接口重试。'
     const result = await llmStructured('检查简历', input, z.object({ summary: z.string() }), config)
-    const [, request] = fetchMock.mock.calls[0]
+    const [, , request] = fetchMock.mock.calls[0]
     const body = JSON.parse(request.body)
     expect(body.messages[1].content).toBe(input)
     expect(body).not.toHaveProperty('max_tokens')
@@ -37,9 +37,9 @@ describe('model output limits', () => {
   })
 
   it('still rejects results truncated by the upstream model', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    vi.mocked(fetchModel).mockResolvedValueOnce(new Response(JSON.stringify({
       choices: [{ finish_reason: 'length', message: { content: '{"summary":"半截' } }],
-    }))))
+    })))
     await expect(llmStructured('检查简历', '正文', z.object({ summary: z.string() }), config)).rejects.toThrow('截断')
   })
 })

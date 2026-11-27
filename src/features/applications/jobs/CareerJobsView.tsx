@@ -1,12 +1,12 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { useSessionState } from '@/hooks/use-session-state'
 import { careerSites } from '@/data/career-sites'
-import { seedJobs } from '@/data/job-catalog'
+import type { SeedJob } from '@/data/job-catalog'
 import type { CareerDiscovery, CareerPage } from '@/domain/mail-schema'
 import { careerJobRows, careerSiteKey, DIRECTION_LABELS, EMPLOYMENT_LABELS, inferDirection, inferEmployment, type CareerJobRow, type EmploymentType, type JobDirection } from './lib/career-jobs'
 import { CareerPagePicker } from './CareerPagePicker'
@@ -49,6 +49,17 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
   const [onlyUnadded, setOnlyUnadded] = useSessionState('careers-unadded', false, (value): value is boolean => typeof value === 'boolean')
   const [adding, setAdding] = useState<string | null>(null)
   const [pickerPages, setPickerPages] = useState<CareerPage[]>([])
+  const [seedJobs, setSeedJobs] = useState<SeedJob[]>([])
+  const [catalogError, setCatalogError] = useState(false)
+  useEffect(() => {
+    let active = true
+    void import('@/data/job-catalog').then(({ seedJobs }) => {
+      if (active) setSeedJobs(seedJobs)
+    }).catch(() => {
+      if (active) setCatalogError(true)
+    })
+    return () => { active = false }
+  }, [])
   const rows = useMemo(() => {
     const cached = careerJobRows(careers.store)
     const seen = new Set(cached.map(row => `${row.url}\n${row.role}`))
@@ -78,7 +89,7 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
         },
       }))
     return [...cached, ...seeded].sort((a, b) => b.fetchedAt - a.fetchedAt || a.company.localeCompare(b.company, 'zh-CN') || a.role.localeCompare(b.role, 'zh-CN'))
-  }, [careers.store])
+  }, [careers.store, seedJobs])
   const rowsBySite = useMemo(() => {
     const map = new Map<string, number>()
     for (const row of rows) { const key = siteKeyOf(row.siteUrl); map.set(key, (map.get(key) ?? 0) + 1) }
@@ -88,7 +99,7 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
     const map = new Map<string, number>()
     for (const job of seedJobs) { const key = siteKeyOf(job.sourceUrl); map.set(key, (map.get(key) ?? 0) + 1) }
     return map
-  }, [])
+  }, [seedJobs])
   const readCompanies = useMemo(() => {
     const seen = new Map<string, string>()
     for (const row of rows) seen.set(siteKeyOf(row.siteUrl), row.company)
@@ -138,7 +149,7 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
       </div>
     </div>
     {!connected && <div className="flex flex-none flex-wrap items-center gap-3 border-b border-line bg-warning-soft px-4 py-2 text-body text-warning sm:px-5"><span>读取官网岗位需要连接本机执行器。</span><button type="button" className="underline" onClick={onConnect}>连接本机</button></div>}
-    {(careers.error || careers.busyUrl) && <div className="flex flex-none items-center gap-2 border-b border-line px-4 py-2 text-body text-text-secondary sm:px-5" role="status">{careers.busyUrl ? <><RefreshCw size={14} className="animate-spin" />正在读取官网岗位…</> : careers.error}</div>}
+    {(careers.error || careers.busyUrl || catalogError) && <div className="flex flex-none items-center gap-2 border-b border-line px-4 py-2 text-body text-text-secondary sm:px-5" role="status">{careers.busyUrl ? <><RefreshCw size={14} className="animate-spin" />正在读取官网岗位…</> : careers.error || '预置岗位加载失败，可刷新页面或读取官网。'}</div>}
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5">
         <label className="relative min-w-[180px] flex-1 sm:max-w-[360px]">

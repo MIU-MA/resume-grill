@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { handlePracticeReview } from './practice-review-api'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
 vi.mock('@/providers/openai-compatible', () => ({ llmStructured: vi.fn(), resolveLlmConfig: vi.fn() }))
-vi.mock('@/lib/server-limits', () => ({ getClientIp: () => 'test', rateLimit: () => ({ ok: true }), withTimeout: () => new AbortController().signal, SUMMARIZE_TIMEOUT: 100000 }))
+vi.mock('@/lib/server-limits', async original => ({ ...await original<typeof import('@/lib/server-limits')>(), rateLimit: () => ({ ok: true }), withTimeout: () => new AbortController().signal, SUMMARIZE_TIMEOUT: 100000 }))
 const request = (value: unknown) => new Request('http://localhost/api/practice-review', { method: 'POST', body: JSON.stringify(value) })
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(resolveLlmConfig).mockReturnValue({ baseUrl: 'https://example.com/v1', apiKey: 'test', model: 'test' }) })
 it('只保留真实记录中逐字可查的复盘依据，分别保留知识和表达问题', async () => {

@@ -24,7 +24,7 @@ import { ResumePhotoPicker } from './ResumePhotoPicker'
 import type { ResumePhoto } from '@/domain/resume-photo'
 import type { ResumeTemplateId } from '@/domain/resume-template'
 import { ResumeParagraphEditor } from './ResumeParagraphEditor'
-import { useResumeReview } from './use-resume-review'
+import { useResumeReview } from './hooks/use-resume-review'
 type ResumeReviewViewProps = {
   sourceFile: string
   demo: boolean

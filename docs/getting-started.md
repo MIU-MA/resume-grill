@@ -113,7 +113,9 @@ npm run build
 npm start
 ```
 
-也可使用 [Dockerfile](../Dockerfile) 或 [Compose](../docker-compose.yml)，容器只运行网页。公开部署尚无账户和独立额度管理，不建议预置供所有用户回退使用的模型 Key。
+也可使用 [Dockerfile](../Dockerfile) 或 [Compose](../docker-compose.yml)，容器只运行网页。Compose 默认把端口绑定在宿主机的 `127.0.0.1`。容器访问宿主机上的 Ollama 时，Base URL 用 `http://host.docker.internal:11434/v1`，`ALLOWED_LLM_BASE_URLS` 用 `http://host.docker.internal:11434`。Linux Docker Engine 若无法解析此名称，可在 Compose 的 `extra_hosts` 添加 `host.docker.internal:host-gateway`，并确认 Ollama 对容器可达。
+
+工作台没有账户鉴权。配置服务端的 `OPENAI_API_KEY` 后，能访问工作台的人都可使用该模型额度。公网部署请留空服务端的模型配置，由用户填写自己的 Key。共享服务端 Key 时，请在反向代理为网页和 API 都启用鉴权，并只允许代理访问应用端口。模型接口的频率限制由服务端实例共享，反向代理可另按真实客户端地址限流。
 
 线上网页读取招聘页和发送邮件仍需用户自己的本机执行器，并设置 `MAIL_WORKBENCH_ORIGIN` 为网页来源。执行器监听 `127.0.0.1:4318`，线上连接的浏览器兼容性尚未全面验证；扩展桥接仍限上述本地地址。详见[部署后的连接方式](email-applications.md#网页部署后的连接方式)。
 

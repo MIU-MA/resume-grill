@@ -7,6 +7,10 @@ out
 .env.*
 .mail-agent
 **/.mail-agent
+.boss-agent
+**/.boss-agent
+site
+data
 dist
 public/generated
 docs
@@ -18,5 +22,6 @@ docker-compose.yml
 .github
 .vscode
 .idea
-tsconfig.tsbuildinfo
+*.tsbuildinfo
+**/*.tsbuildinfo
 .claude

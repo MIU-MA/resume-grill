@@ -6,7 +6,7 @@ import { rateLimit } from '@/lib/server-limits'
 import { assistantSources, handleAssistantRequest } from './assistant-api'
 
 vi.mock('@/providers/openai-compatible', () => ({ llmStructured: vi.fn(), resolveLlmConfig: vi.fn() }))
-vi.mock('@/lib/server-limits', () => ({ MAX_RAWTEXT: 20000, getClientIp: () => 'test', rateLimit: vi.fn(() => ({ ok: true })), withTimeout: () => new AbortController().signal }))
+vi.mock('@/lib/server-limits', async original => ({ ...await original<typeof import('@/lib/server-limits')>(), MAX_RAWTEXT: 20000, rateLimit: vi.fn(() => ({ ok: true })), withTimeout: () => new AbortController().signal }))
 const config = { baseUrl: 'https://model.example/v1', apiKey: 'secret-test-only', model: 'test' }
 const plan = { keywords: ['前端'], cities: [], experience: '', excludedCompanies: [], sourceUrls: [careerSites[0].url] }
 const request = (extra = {}) => new Request('http://localhost/api/job-assistant', { method: 'POST', body: JSON.stringify({ action: 'plan', goal: '前端工作', resume: 'React 项目', ...extra }) })

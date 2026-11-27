@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
-import { getClientIp, rateLimit, withTimeout } from '@/lib/server-limits'
+import { rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
 
 const TEST_CONNECTION_TIMEOUT = 15_000
 
@@ -16,17 +16,16 @@ const requestSchema = z.object({
 const echoSchema = z.object({ ok: z.boolean() })
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request)
-  const limit = rateLimit(ip)
+  const limit = rateLimit()
   if (!limit.ok) {
     return NextResponse.json({ error: `请求过于频繁，请 ${limit.retryAfter} 秒后再试` }, { status: 429 })
   }
 
   let body: z.infer<typeof requestSchema>
   try {
-    body = requestSchema.parse(await request.json())
-  } catch {
-    return NextResponse.json({ error: '请求参数不合法' }, { status: 400 })
+    body = requestSchema.parse(await readLimitedJson(request, 16_000))
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof RangeError ? '请求内容过大，请缩短输入后重试。' : '请填写有效的接口地址、API Key 和模型名称。' }, { status: error instanceof RangeError ? 413 : 400 })
   }
 
   try {

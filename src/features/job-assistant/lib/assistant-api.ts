@@ -3,7 +3,7 @@ import { careerSites } from '@/data/career-sites'
 import { sourceUrlSchema } from '@/domain/mail-schema'
 import { assistantPlanSchema, groundedAssessments, matchingJobSchema } from '@/domain/job-assistant'
 import { searchKeywords } from '@/domain/job-search'
-import { getClientIp, MAX_RAWTEXT, rateLimit, withTimeout } from '@/lib/server-limits'
+import { MAX_RAWTEXT, rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
 import { ASSISTANT_MATCH_PROMPT, ASSISTANT_PLAN_PROMPT } from './assistant-prompts'
 
@@ -17,33 +17,16 @@ const schema = z.discriminatedUnion('action', [
 ])
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
 
-async function readBody(request: Request) {
-  const reader = request.body?.getReader()
-  if (!reader) throw new Error('缺少请求')
-  const chunks: Uint8Array[] = []
-  let size = 0
-  try {
-    while (true) {
-      const next = await reader.read()
-      if (next.done) break
-      size += next.value.byteLength
-      if (size > 350_000) { await reader.cancel(); throw new RangeError('请求过大') }
-      chunks.push(next.value)
-    }
-  } finally { reader.releaseLock() }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-}
-
 export function assistantSources(goal: string) {
   const urls = [...new Set((goal.match(/https:\/\/[^\s<>"，。；）]+/g) ?? []).filter(url => sourceUrlSchema.safeParse(url).success))].slice(0, 5)
   return [...urls.map(url => ({ company: new URL(url).hostname, url, supplied: true })), ...careerSites.filter(site => !urls.includes(site.url)).map(({ company, url, aliases }) => ({ company, url, ...(aliases ? { aliases } : {}) }))]
 }
 
 export async function handleAssistantRequest(request: Request) {
-  const limit = rateLimit(getClientIp(request))
+  const limit = rateLimit()
   if (!limit.ok) return json({ error: `请求较多，请 ${limit.retryAfter} 秒后继续任务。` }, 429, { 'Retry-After': String(limit.retryAfter) })
   let body: z.infer<typeof schema>
-  try { body = schema.parse(await readBody(request)) }
+  try { body = schema.parse(await readLimitedJson(request, 350_000)) }
   catch (error) { return json({ error: error instanceof RangeError ? '内容过长，请减少岗位或简历文字。' : '请填写求职目标并选择有效简历。' }, error instanceof RangeError ? 413 : 400) }
   const config = resolveLlmConfig(body.llm)
   if (!config) return json({ error: '请先在模型设置中配置模型，再运行求职助手。' }, 400)

@@ -1,107 +1,61 @@
+import type { LookupAddress } from 'node:dns'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import ipaddr from 'ipaddr.js'
+import { Agent, fetch, type RequestInit } from 'undici'
 
-const RESERVED_HOSTNAMES = new Set([
-  'metadata.google.internal',
-  'metadata',
-  'metadata.aws.internal',
-])
+const RESERVED_HOSTNAMES = new Set(['metadata.google.internal', 'metadata.aws.internal', 'metadata', 'localhost'])
 
-function parseIPv4(s: string): number[] | null {
-  const parts = s.split('.')
-  if (parts.length !== 4) return null
-  const octets = parts.map((p) => Number(p))
-  if (octets.some((o) => Number.isNaN(o) || o < 0 || o > 255)) return null
-  return octets
+export class ModelAddressError extends Error {}
+
+function allowedOrigins() {
+  return (process.env.ALLOWED_LLM_BASE_URLS ?? '').split(',').map(entry => entry.trim()).filter(Boolean).map(entry => {
+    try { return new URL(entry).origin } catch { return entry }
+  })
 }
 
-function isPrivateIPv4(octets: number[]): boolean {
-  const [a, b] = octets
-  if (a === 127) return true
-  if (a === 10) return true
-  if (a === 0) return true
-  if (a === 169 && b === 254) return true
-  if (a === 172 && b >= 16 && b <= 31) return true
-  if (a === 192 && b === 168) return true
-  if (a === 100 && b >= 64 && b <= 127) return true
-  return false
-}
-
-function isReservedIPv6(ip: string): boolean {
-  const v = ip.toLowerCase()
-  if (v === '::1' || v === '::') return true
-  const mapped = v.match(/^(?:::ffff:|64:ff9b::)(\d{1,3}(?:\.\d{1,3}){3})$/)
-  if (mapped) {
-    const o = parseIPv4(mapped[1])
-    return o ? isPrivateIPv4(o) : false
-  }
-  if (v.startsWith('fc') || v.startsWith('fd')) return true
-  if (v.startsWith('fe80')) return true
-  if (v.startsWith('ff')) return true
-  return false
-}
-
-function isReservedIp(ip: string): boolean {
-  const family = isIP(ip)
-  if (family === 4) {
-    const o = parseIPv4(ip)
-    return o ? isPrivateIPv4(o) : false
-  }
-  if (family === 6) return isReservedIPv6(ip)
-  return false
-}
-
-function originOf(s: string): string {
-  try {
-    return new URL(s).origin
-  } catch {
-    return s
-  }
-}
-
-export async function assertAllowedBaseUrl(rawBaseUrl: string): Promise<void> {
+export async function resolveModelAddress(base: string): Promise<{ url: URL; addresses: LookupAddress[] }> {
   let url: URL
+  try { url = new URL(base) } catch { throw new ModelAddressError('Base URL 格式不合法。') }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new ModelAddressError('Base URL 仅支持 HTTP 或 HTTPS。')
+  if (url.username || url.password || url.search || url.hash) throw new ModelAddressError('接口地址不能包含账号、查询参数或片段。')
+
+  const origins = allowedOrigins()
+  if (origins.length && !origins.includes(url.origin)) throw new ModelAddressError('该 Base URL 不在服务端允许的白名单内。')
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  if (!origins.length && RESERVED_HOSTNAMES.has(host.replace(/\.$/, ''))) throw new ModelAddressError('不允许访问该地址。')
+
+  let addresses: LookupAddress[]
+  const family = isIP(host)
+  try { addresses = family ? [{ address: host, family }] : await lookup(host, { all: true }) }
+  catch { throw new ModelAddressError('无法解析模型服务的主机名。') }
+  if (!addresses.length) throw new ModelAddressError('无法解析模型服务的主机名。')
+  if (!origins.length && addresses.some(({ address }) => ipaddr.process(address).range() !== 'unicast')) {
+    throw new ModelAddressError('不允许访问内网或保留地址。使用自建模型时，请在服务端配置白名单。')
+  }
+  return { url, addresses }
+}
+
+export async function fetchModel(base: string, endpoint: 'chat/completions' | 'models' | 'audio/transcriptions', init: RequestInit) {
+  const { url, addresses } = await resolveModelAddress(base)
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/${endpoint}`
+  const dispatcher = new Agent({
+    connect: {
+      lookup: (_hostname, options, callback) => {
+        const candidates = options.family ? addresses.filter(address => address.family === options.family) : addresses
+        if (!candidates.length) return callback(new Error('模型地址没有可用的 IP。'), '', 0)
+        // Keep the original hostname for TLS and HTTP while connecting only to validated addresses.
+        if (options.all) return callback(null, candidates)
+        return callback(null, candidates[0].address, candidates[0].family)
+      },
+    },
+  })
   try {
-    url = new URL(rawBaseUrl)
-  } catch {
-    throw new Error('Base URL 格式不合法')
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Base URL 仅支持 http/https')
-  }
-  const host = url.hostname.toLowerCase()
-
-  const allowRaw = process.env.ALLOWED_LLM_BASE_URLS
-  if (allowRaw) {
-    const origins = allowRaw
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map(originOf)
-    if (!origins.includes(url.origin)) {
-      throw new Error('该 Base URL 不在服务端允许的白名单内')
-    }
-    return
-  }
-
-  if (RESERVED_HOSTNAMES.has(host)) throw new Error('不允许访问该地址')
-  if (isIP(host)) {
-    if (isReservedIp(host)) {
-      throw new Error('不允许访问内网/保留地址（自建模型请配置 ALLOWED_LLM_BASE_URLS 白名单）')
-    }
-    return
-  }
-
-  let addresses: { address: string }[]
-  try {
-    addresses = await lookup(host, { all: true })
-  } catch {
-    throw new Error(`无法解析 Base URL 主机名：${host}`)
-  }
-  if (addresses.length === 0) throw new Error(`无法解析 Base URL 主机名：${host}`)
-  for (const a of addresses) {
-    if (isReservedIp(a.address)) {
-      throw new Error('Base URL 解析到内网/保留地址，已拒绝')
-    }
+    const response = await fetch(url, { ...init, dispatcher, redirect: 'error', cache: 'no-store' })
+    void dispatcher.close().catch(() => undefined)
+    return response
+  } catch (error) {
+    await dispatcher.destroy().catch(() => undefined)
+    throw error
   }
 }

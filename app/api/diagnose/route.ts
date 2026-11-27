@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { groundedDiagnosisSchema, sortDiagnosisIssues } from '@/domain/resume-diagnosis'
 import { DIAGNOSIS_SYSTEM_PROMPT, buildDiagnosisUserPrompt, buildDemoDiagnosis } from '@/features/resume/lib/resume-diagnosis'
-import { MAX_RAWTEXT, getClientIp, rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
+import { MAX_RAWTEXT, rateLimit, readLimitedJson, withTimeout } from '@/lib/server-limits'
 import { llmStructured, resolveLlmConfig } from '@/providers/openai-compatible'
 
 export const runtime = 'nodejs'
@@ -23,7 +23,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
 
 export async function POST(request: Request) {
-  const limit = rateLimit(getClientIp(request))
+  const limit = rateLimit()
   if (!limit.ok) return json({ error: `请求过于频繁，请 ${limit.retryAfter} 秒后重试` }, 429, { 'Retry-After': String(limit.retryAfter) })
 
   let body: z.infer<typeof requestSchema>
