@@ -54,12 +54,12 @@ export function ClaimAuditView({
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
   }, [analysis.claims, selected, interviewLoading, onSelect, onTogglePrepared])
-  if (!selected) return <p role="status" className="p-5 text-body text-text-secondary">还没有可练习的内容，请重新选择简历或准备内容。</p>
+  if (!selected) return <p role="status" className="p-5 text-body text-text-secondary">还没有可练习的内容。打开「简历检查」，在「练习内容」里勾选一段经历。</p>
   const resolvedIndex = analysis.claims.indexOf(selected)
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex-none border-b border-line px-5 py-3 text-body text-text-secondary">选一段经历开始练习。共 {analysis.claims.length} 项。</div>
+    <div className="practice-room flex h-full min-h-0 flex-col">
+      <div className="flex-none border-b border-line px-5 py-3 text-body text-text-secondary"><strong>选择练习内容</strong>　共 {analysis.claims.length} 条经历</div>
       <label className="hidden border-b border-line p-3 text-label max-[760px]:block">当前练习内容
         <select className="mt-2 w-full" value={resolvedIndex} onChange={event => onSelect(Number(event.target.value))}>
           {analysis.claims.map((claim, index) => <option key={claim.id} value={index}>{index + 1}. {claim.capability || claim.title}</option>)}

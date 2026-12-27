@@ -121,7 +121,7 @@ export function KnowledgeView({
   }
 
   return (
-    <div className="space-y-3 pb-6">
+    <div className="study-content space-y-3 pb-6">
       <nav className="flex gap-4 border-b border-line bg-white px-5 py-3" aria-label="待复习任务">{([['notes', '复习笔记'], ['study', '闪卡与突击'], ['review', '真实面试复盘']] as const).map(([key, label]) => <button key={key} aria-current={task === key ? 'page' : undefined} onClick={() => setTask(key)}>{label}</button>)}</nav>
       {task === 'study' && <KnowledgeStudy items={knowledgeItems} onUpdate={onUpdate} />}
       {task === 'review' && <ExternalInterviewReview onAdd={onAdd} />}
@@ -131,7 +131,7 @@ export function KnowledgeView({
         <div>
           <h2 className="m-0 text-title font-bold tracking-normal">复习笔记</h2>
           <p className="mt-1.5 text-body text-text-tertiary leading-relaxed">
-            面试里没懂的问题会记在这里，也可以自己添加笔记。
+            把上次没答好的问题记下来，写一版更清楚的回答。
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-body">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 font-semibold text-warning">
@@ -150,14 +150,14 @@ export function KnowledgeView({
         </Button>
       </div>
 
-      <KnowledgeToolbar
+      {knowledgeItems.length > 0 && <KnowledgeToolbar
         status={statusFilter}
         source={sourceFilter}
         sort={sortBy}
         onStatusChange={setStatusFilter}
         onSourceChange={setSourceFilter}
         onSortChange={setSortBy}
-      />
+      />}
 
       {/* 添加表单 */}
       {adding && (
@@ -171,7 +171,7 @@ export function KnowledgeView({
       )}
 
       {/* 主从布局：左侧列表 + 右侧详情 */}
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-3 max-[940px]:grid-cols-1">
+      {!knowledgeItems.length ? !adding && <div className="workspace-start py-12 text-center"><Lightbulb aria-hidden="true" /><h3>试着记下第一个问题</h3><p>比如“项目里最难的决定是什么？”先写下当时的选择，再补充原因和结果。</p></div> : <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-3 max-[940px]:grid-cols-1">
         <KnowledgeList
           items={visible}
           selectedId={selectedId}
@@ -186,7 +186,7 @@ export function KnowledgeView({
           {!selected ? (
             <div className="px-5 py-16 text-center">
               <Lightbulb size={22} className="mx-auto mb-3 text-text-tertiary" />
-              <p className="m-0 text-body font-semibold">选择一条查看详情</p>
+              <p className="m-0 text-body font-semibold">选择一条笔记，查看回答和复习进度</p>
             </div>
           ) : (
             <KnowledgeDetail
@@ -204,7 +204,7 @@ export function KnowledgeView({
             />
           )}
         </div>
-      </div>
+      </div>}
 
       </>}
       <UndoNotice queue={undo} />

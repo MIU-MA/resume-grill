@@ -184,29 +184,31 @@ export function BossWorkbench() {
     }
   }
   const inputClass = 'w-full border border-line bg-surface px-3 py-2 text-body disabled:opacity-50'
-  return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+  return <div className="boss-workspace flex min-h-0 flex-1 flex-col overflow-y-auto">
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 md:p-6">
       <BossBrowserConnection connection={connection} status={status} busy={busy} onConnection={value => { setConnection(value); setStatus(null); setConnectionError('') }} onStatus={setStatus} onCommand={run} />
       {(error || connectionError) && <p role="alert" className="border border-line bg-danger-soft p-3 text-body text-danger">{error || connectionError}</p>}
       {!read && notice && <p role="status" className="text-body text-text-secondary">{notice}</p>}
       <section className="grid gap-4 border border-line p-4 md:grid-cols-2">
-        <label className="space-y-2 text-label"><span>已有简历</span><select className={inputClass} value={resumeId} disabled={!ready || busy} onChange={event => { setResumeId(event.target.value); setImages([]); invalidate() }}>{!resumes.length && <option value="">先在简历库导入简历</option>}{resumes.map(item => <option key={item.id} value={item.id}>{item.sourceFile}</option>)}</select></label>
-        <label className="space-y-2 text-label"><span>想找什么岗位</span><input className={inputClass} value={target} maxLength={120} disabled={busy} placeholder="例如：全栈开发、产品经理" onChange={event => { setTarget(event.target.value); setRead(null); setSelected([]); invalidate() }} /></label>
+        <h2 className="md:col-span-2">选择简历和目标岗位</h2>
+        <label className="space-y-2 text-label"><span>投递简历</span><select className={inputClass} value={resumeId} disabled={!ready || busy} onChange={event => { setResumeId(event.target.value); setImages([]); invalidate() }}>{!resumes.length && <option value="">先到简历库新建或导入</option>}{resumes.map(item => <option key={item.id} value={item.id}>{item.sourceFile}</option>)}</select></label>
+        <label className="space-y-2 text-label"><span>岗位关键词</span><input className={inputClass} value={target} maxLength={120} disabled={busy} placeholder="例如：全栈开发、产品经理" onChange={event => { setTarget(event.target.value); setRead(null); setSelected([]); invalidate() }} /></label>
         <div className="flex flex-wrap items-center gap-2 md:col-span-2">
           <Button disabled={busy || !status?.ready || !target.trim()} onClick={() => void readJobs(target.trim())}>官网搜索</Button>
           <Button variant="secondary" disabled={busy || !status?.ready} onClick={() => void readJobs()}>读取岗位</Button>
         </div>
       </section>
-      <BossLivePreview connection={connection} connected={!!status?.ready} />
+      {connection && <BossLivePreview connection={connection} connected={!!status?.ready} />}
       {read && <section className="border border-line"><h2 className="border-b border-line px-4 py-3 text-section font-medium">选择岗位 · {read.jobs.length}</h2><div className="max-h-72 divide-y divide-line overflow-y-auto">{read.jobs.map(job => <label key={job.url} className="flex items-start gap-3 p-3 text-body"><input type="checkbox" className="mt-1" checked={selected.includes(job.url)} disabled={busy} onChange={event => { setSelected(items => event.target.checked ? [...items, job.url] : items.filter(url => url !== job.url)); invalidate() }} /><span className="flex-1">{job.title}<span className="ml-3 text-label text-text-secondary">{job.company}</span></span><a href={job.url} target="_blank" rel="noreferrer" className="text-label underline">查看官网</a></label>)}</div></section>}
       {read && <BossJobDetails connection={connection} readId={read.readId} jobs={read.jobs.filter(job => selected.includes(job.url))} disabled={busy || !status?.ready} onBusy={setBusy} onChanged={() => setDrafts([])} />}
       <section className="space-y-4 border border-line p-4">
+        <h2>准备投递材料</h2>
         <label className="block text-label">简历图片（选填）<input className="mt-2 block w-full text-label" type="file" accept="image/png,image/jpeg" multiple disabled={busy} onChange={event => {
           const files = Array.from(event.target.files ?? [])
           event.target.value = ''
           void run(async () => { await describeBossImages(files); setImages(files); invalidate() })
         }} /></label>
-        <p className="text-label text-text-secondary">选择 PDF 简历时会自动生成图片。也可以上传最多 3 张自己的图片。</p>
+        <p className="text-label text-text-secondary">PDF 简历会自动转成图片。也可以自己上传，最多 3 张。</p>
         {urls.length > 0 && <div className="flex gap-3 overflow-x-auto">{urls.map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={images[index]?.name ?? '简历图片'} className="h-48 w-auto border border-line object-contain" /></a>)}</div>}
         <details className="space-y-3 text-label">
           <summary className="cursor-pointer font-medium">默认草稿模板</summary>

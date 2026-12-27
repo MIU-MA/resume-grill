@@ -1,0 +1,104 @@
+/* Shared workbench surfaces */
+[data-workspace] > header { background: var(--color-surface); min-height: 56px; }
+[data-workspace] > header h1 { margin: 0; font-size: var(--text-title); font-weight: 600; line-height: 1.35; }
+[data-workspace] > header button[title="查看运行状态与连接设置"] { padding: 5px 9px; background: var(--color-surface-soft); }
+[data-workspace] :is(input:not([type=checkbox],[type=radio]),textarea,select):focus-visible,
+.workspace-settings :is(input,select):focus-visible { border-color: var(--color-info); outline: 2px solid var(--color-info-soft); }
+[data-workspace] :is(button,a,summary):focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; }
+[data-workspace] summary { cursor: pointer; }
+[data-workspace] .mail-input, .workspace-settings .mail-input { background: var(--color-surface); color: var(--color-text-primary); }
+[data-workspace] .mail-input:not(textarea) { min-height: 36px; }
+[data-workspace] .workspace-start, .mail-workbench .mail-empty {
+  align-content: center; padding: clamp(26px,7vh,84px) 20px; margin-inline: auto; text-align: center;
+}
+.mail-workbench .mail-empty { flex-direction: column; gap: 0; width: 100%; background: var(--color-surface); }
+.workspace-start > svg, .mail-workbench .mail-empty > svg {
+  display: block; box-sizing: content-box; width: 32px; height: 32px; margin: 0 auto 23px; padding: 16px;
+  stroke-width: 1.5; background: var(--color-info-soft); color: var(--color-info);
+  box-shadow: -6px 6px var(--color-surface), -7px 7px var(--color-line);
+}
+.workspace-start > :is(h3,p:first-of-type.font-medium), .mail-workbench .mail-empty h2 { font-weight: 600; font-size: var(--text-section); margin-bottom: 8px; }
+.workspace-start > p:not(.font-medium), .mail-workbench .mail-empty p { max-width: 410px; line-height: 1.9; margin-inline: auto; font-size: var(--text-body); color: var(--color-text-secondary); }
+[data-workspace] .mail-toolbar { padding: 14px 20px; background: var(--color-surface); gap: 12px; }
+[data-workspace] .mail-toolbar-resources { gap: 6px 12px; flex-basis: 620px; }
+[data-workspace] .mail-toolbar-actions { align-items: center; }
+[data-workspace] .mail-attachment { background: var(--color-surface-soft); }
+.jobs-browser > div:first-child { align-items: center; }
+.jobs-browser > div:first-child strong, .practice-room > div:first-child strong { font-size: var(--text-section); color: var(--color-text-primary); }
+.job-filters, .mail-workbench section[aria-label="投递记录"] > div:first-child { background: var(--color-surface-soft); }
+.job-filters select.mail-input, [aria-label="投递记录"] select.mail-input { width: auto; max-width: 100%; }
+.mail-workbench [role=group][aria-label$="筛选"] { gap: 2px; background: var(--color-surface); padding: 3px; overflow-x: auto; }
+.mail-workbench [role=group][aria-label$="筛选"] button { flex: none; }
+.mail-workbench [role=group][aria-label$="筛选"] button[aria-pressed=true] { color: var(--color-info); background: var(--color-info-soft); font-weight: 600; }
+.record-filters[data-empty=true] > :not(.history-toggle) { display: none; }
+.record-filters[data-empty=true]::after { content: '按进展查看投递'; color: var(--color-text-tertiary); font-size: var(--text-label); }
+.mail-workbench .history-toggle { border: 1px solid var(--color-line); background: var(--color-surface); }
+.record-layout[data-empty=true] { display: block; overflow-y: auto; }
+.record-layout[data-empty=true] > aside, .record-layout[data-empty=true] > div > .sticky { display: none; }
+.record-layout [data-selected=true] { background: var(--color-info-soft); border-left-color: var(--color-info); }
+.record-layout [data-selected=false]:hover { background: var(--color-surface-soft); }
+.mail-workbench[data-view=careers], .study-room, .boss-workspace { background: var(--color-surface-soft); }
+.job-search-form {
+  max-width: 1020px; margin: clamp(0px,4vw,56px) auto; padding: clamp(16px,3vw,36px);
+  background: var(--color-surface); border: 1px solid var(--color-line); box-shadow: var(--shadow-card);
+}
+.job-search-form > .mail-label { display: block; font-size: var(--text-title); font-weight: 600; }
+.job-search-form > .mail-label textarea { display: block; margin-top: 18px; min-height: 130px; padding: 16px; font-size: var(--text-body); line-height: 1.8; font-weight: 400; }
+.search-examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--color-text-secondary); margin: 14px 0 24px; font-size: var(--text-label); }
+.search-examples button { color: var(--color-info); padding: 6px 10px; background: var(--color-info-soft); }
+.search-examples button:hover { box-shadow: inset 0 0 0 1px var(--color-info); }
+.search-privacy, .search-limits { color: var(--color-text-secondary); font-size: var(--text-label); line-height: 1.8; }
+.search-privacy { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--color-line); }
+.search-limits summary { margin-top: 6px; color: var(--color-info); }
+.boss-workspace > div > section { background: var(--color-surface); box-shadow: var(--shadow-card); padding: 22px; }
+.boss-workspace > div > section > h2 { font-size: var(--text-section); font-weight: 600; margin-top: 0; }
+.boss-workspace label > span:first-child { color: var(--color-text-secondary); font-weight: 500; }
+.boss-workspace code { display: inline-block; padding: 2px 6px; background: var(--color-info-soft); color: var(--color-info); }
+.boss-workspace input[type=file]::file-selector-button { margin-right: 12px; padding: 6px 12px; background: var(--color-surface-soft); border: 1px solid var(--color-line); cursor: pointer; }
+.study-content { max-width: 1240px; margin-inline: auto; padding: 0 24px 32px; }
+.study-content > nav { gap: 24px; padding: 0; background: transparent; margin-bottom: 20px; font-size: var(--text-body); }
+.study-content > nav button { padding-block: 15px; color: var(--color-text-secondary); border-bottom: 2px solid transparent; }
+.study-content > nav button[aria-current] { color: var(--color-info); font-weight: 600; border-color: currentColor; }
+.study-content .shadow-card, .practice-report .shadow-card { border: 1px solid var(--color-line); box-shadow: none; }
+.study-content > .workspace-start { border: 1px solid var(--color-line); background: var(--color-surface); }
+.study-content > div > div > h2 { font-size: var(--text-section); }
+.practice-room > div:first-child { background: var(--color-surface-soft); padding: 16px 22px; }
+.interview-room label:has(select) { max-width: clamp(720px,44vw,940px); margin: 0 auto 20px; color: var(--color-text-secondary); }
+.interview-room select { background: var(--color-surface); border: 1px solid var(--color-line); padding: 6px 12px; }
+.workspace-settings > header { position: sticky; top: 0; background: var(--color-surface); z-index: 3; }
+.workspace-settings > nav { background: var(--color-surface-soft); }
+.workspace-settings > nav button { padding-inline: 12px; font-size: var(--text-body); }
+.workspace-settings > nav button[aria-selected=true] { border-color: var(--color-info); color: var(--color-info); }
+.workspace-settings .settings-hint { margin: 12px 16px; padding: 12px; background: var(--color-info-soft); color: var(--color-info); line-height: 1.7; font-size: var(--text-label); }
+.workspace-settings [role=tabpanel] > .overflow-hidden { margin: 0 16px 16px; }
+.diagnosis-intro { counter-reset: review; }
+.diagnosis-intro h3 { margin-top: 0; }
+.diagnosis-intro .border-t { position: relative; padding: 16px 0 16px 40px; }
+.diagnosis-intro .border-t::before { counter-increment: review; content: counter(review,decimal-leading-zero); position: absolute; left: 0; top: 16px; background: var(--color-info-soft); color: var(--color-info); font-size: var(--text-meta); padding: 3px 6px; }
+.diagnosis-intro .border-t strong { font-weight: 600; }
+.tailoring-header:has(.tailoring-eyebrow) { min-height: 76px; padding-block: 12px; }
+.tailoring-review .tailoring-tabs button[aria-pressed=true] { color: var(--color-info); border-color: currentColor; }
+@media (max-width: 760px) {
+  [data-workspace] > header h1 { font-size: var(--text-section); }
+  .study-content { padding-inline: 12px; }
+  .study-content > nav { gap: 16px; font-size: var(--text-label); }
+  .job-search-form { margin: 0 auto; }
+  .job-search-form > div > label:has(select) { flex-basis: 100%; }
+  .job-search-form > .mail-label textarea { min-height: 104px; }
+  .boss-workspace > div > section { padding: 14px; }
+  [data-workspace] .mail-toolbar { padding: 10px 12px; max-height: 45dvh; overflow: auto; }
+  .mail-workbench .mail-toolbar-actions { margin-left: 0; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .mail-workbench .mail-toolbar-actions > span { flex-basis: 100%; }
+  .mail-workbench .mail-toolbar-actions button { flex: auto; padding-inline: 6px; white-space: nowrap; }
+  .mail-workbench .mail-toolbar-resources > .mail-attachment { max-width: min(260px,65%); }
+  .job-filters > label, .mail-workbench section[aria-label="投递记录"] label:has(input[type=text]) { flex-basis: 100%; }
+  .jobs-browser .job-filters { gap: 6px; }
+  .job-filters select.mail-input { min-width: 90px; max-width: 40%; flex: auto; }
+  .mail-workbench .mail-empty { justify-content: safe center; padding: 18px; }
+  .workspace-start > svg, .mail-workbench .mail-empty > svg { width: 24px; height: 24px; padding: 12px; margin-bottom: 16px; }
+}
+@media (max-height: 640px) {
+  .mail-workbench > section:is([aria-label="职位清单"],[aria-label="投递记录"]), .resume-workbench { overflow-y: auto; }
+  .jobs-browser .job-filters { max-height: 28dvh; overflow-y: auto; }
+  .resume-workbench > .relative { min-height: 300px; }
+}

@@ -127,11 +127,11 @@ export function ModelSettings({ envConfigured, clientConfigured, onClientChanged
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-label font-700 text-text-secondary">Base URL</span>
+          <span className="text-label font-700 text-text-secondary">接口地址（Base URL）</span>
           <input type="text" className={inputCls} disabled={testing} value={form.baseUrl} onChange={(e) => { resetModels(); setForm((f) => ({ ...f, baseUrl: e.target.value })); setProviderIdx(providerIndex(e.target.value)); resetTest() }} placeholder="https://api.openai.com/v1" />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-label font-700 text-text-secondary">API Key</span>
+          <span className="text-label font-700 text-text-secondary">密钥（API Key）</span>
           <div className="flex items-center gap-2">
             <input type={showKey ? 'text' : 'password'} className={cn(inputCls, 'min-w-0 flex-1')} disabled={testing} value={form.apiKey} onChange={(e) => { resetModels(); setForm((f) => ({ ...f, apiKey: e.target.value })); resetTest() }} placeholder="sk-..." autoComplete="off" />
             <button type="button" className="grid size-8 flex-none place-items-center rounded-lg border border-line-strong bg-white text-text-tertiary hover:bg-surface-hover" onClick={() => setShowKey((v) => !v)} aria-label={showKey ? '隐藏' : '显示'}>
@@ -140,7 +140,7 @@ export function ModelSettings({ envConfigured, clientConfigured, onClientChanged
           </div>
         </label>
         <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2"><label htmlFor={modelListId} className="text-label font-700 text-text-secondary">模型型号</label><button type="button" className="text-label text-text-secondary underline disabled:opacity-50" disabled={loadingModels || testing || !form.apiKey.trim() || !form.baseUrl.trim()} onClick={() => void loadModels()}>{loadingModels ? '正在读取…' : '读取可用模型'}</button></div>
+          <div className="flex items-center justify-between gap-2"><label htmlFor={modelListId} className="text-label font-700 text-text-secondary">模型名称</label><button type="button" className="text-label text-text-secondary underline disabled:opacity-50" disabled={loadingModels || testing || !form.apiKey.trim() || !form.baseUrl.trim()} onClick={() => void loadModels()}>{loadingModels ? '正在读取…' : '读取可用模型'}</button></div>
           {choices.length > 0 && <select id={choices.includes(form.model) ? modelListId : undefined} aria-label="选择模型型号" className={inputCls} disabled={testing} value={choices.includes(form.model) ? form.model : ''} onChange={event => { setForm(f => ({ ...f, model: event.target.value })); resetTest() }}><option value="">手动填写型号</option>{choices.map(model => <option key={model} value={model}>{model}</option>)}</select>}
           {(!choices.length || !choices.includes(form.model)) && <input id={modelListId} type="text" className={inputCls} disabled={testing} value={form.model} onChange={(e) => { setForm((f) => ({ ...f, model: e.target.value })); resetTest() }} placeholder="填写服务提供的模型 ID" />}
           {modelMessage && <p role="status" className="my-1 text-body leading-relaxed text-text-secondary">{modelMessage}</p>}

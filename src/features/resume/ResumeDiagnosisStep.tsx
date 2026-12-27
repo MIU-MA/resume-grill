@@ -48,8 +48,8 @@ export function ResumeDiagnosisStep({ diagnosis, configured, demo, analyzing, jo
       <DiagnosisToolbar diagnosis={diagnosis.report ?? undefined} actions={actions} />
       {notice}
       {diagnosis.report ? <div className="min-h-0 flex-1"><ResumeDiagnosisReport diagnosis={diagnosis.report} showToolbar={false} renderIssueEditor={renderIssueEditor} onIssueSelect={onIssueSelect} /></div>
-        : !diagnosis.loading && <div className="min-h-0 flex-1 overflow-y-auto px-6 py-10 text-body leading-relaxed text-text-tertiary">
-          {diagnosis.stale ? '重新检查后，建议会显示在这里。' : configured || demo ? '点击「开始检查」，查看这份简历有哪些地方可以改。' : '先核对下面三项，再下载简历。想让 AI 提供修改建议，可以在上方配置模型。'}
+        : !diagnosis.loading && <div className="min-h-0 flex-1 overflow-y-auto diagnosis-intro px-6 py-6 text-body leading-relaxed text-text-secondary">
+          {diagnosis.stale ? '重新检查后，建议会显示在这里。' : configured || demo ? '点击「开始检查」获取建议。想看岗位匹配情况，可以先填岗位描述。' : '可以先自己检查这三项。需要 AI 建议时，再配置模型。'}
           {!configured && !demo && !diagnosis.stale && <div className="mt-5 text-text-primary">
             <h3 className="mb-3 text-section font-semibold">投递前自查</h3>
             {[
@@ -60,7 +60,7 @@ export function ResumeDiagnosisStep({ diagnosis, configured, demo, analyzing, jo
               <strong className="font-medium">{label}</strong>
               <p className="mt-1 leading-relaxed text-text-secondary">{hint}</p>
             </div>)}
-            {onEdit && <Button className="mt-2" variant="secondary" disabled={analyzing} onClick={onEdit}>修改简历内容</Button>}
+            {onEdit && <Button className="mt-2" variant="secondary" disabled={analyzing} onClick={onEdit}>去修改简历</Button>}
           </div>}
         </div>}
     </section>

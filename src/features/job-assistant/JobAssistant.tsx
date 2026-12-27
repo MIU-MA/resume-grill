@@ -24,8 +24,12 @@ export function JobAssistant({ tools, envConfigured }: { tools: JobAssistantTool
   const chosen = task?.jobs.filter(job => selected.includes(job.id) && job.assessment && !alreadyAdded(job.page.url, job.page.role)) ?? []
   const locked = running || importing || tools.disabled
   const jobs = task?.jobs.filter(job => filter === 'all' || job.assessment?.verdict === filter) ?? []
-  return <section className="border-b border-line bg-surface px-5 py-4" aria-label="求职助手">
-    <label className="mail-label">这次想找什么工作？<textarea className="mail-input min-h-20 resize-y leading-relaxed" maxLength={2000} disabled={locked || !hydrated} value={assistant.goal} onChange={event => assistant.setGoal(event.target.value)} onBlur={() => void assistant.saveGoal()} placeholder="例如：杭州的后端开发、上海的财务或远程运营。写明你的求职方向，也可以附上招聘官网链接。" /></label>
+  return <section className="job-search-form" aria-label="求职助手">
+    <label className="mail-label">想找什么样的工作？<textarea className="mail-input min-h-20 resize-y leading-relaxed" maxLength={2000} disabled={locked || !hydrated} value={assistant.goal} onChange={event => assistant.setGoal(event.target.value)} onBlur={() => void assistant.saveGoal()} placeholder="写下城市、岗位和经验要求，也可以粘贴招聘官网链接。" /></label>
+    {!assistant.goal && <div className="search-examples"><span>试试这些条件</span>
+      {['杭州 · Java 后端 · 应届生', '上海 · 财务分析 · 实习', '远程 · 内容运营'].map(example => <button type="button" key={example} disabled={locked || !hydrated} onClick={() => assistant.setGoal(example)}>{example}</button>)}
+    </div>}
+    {hydrated && !assistant.documents.length && <p className="text-body text-info">先到<a className="underline" href="/">简历库</a>新建或导入简历，才能按你的经历匹配岗位。</p>}
     <div className="mt-3 flex flex-wrap items-center gap-3">
       <label className="flex min-w-0 flex-1 items-center gap-2 text-label text-text-secondary">使用简历<select aria-label="求职助手使用的简历" className="mail-input min-w-0 flex-1" value={assistant.resumeId} disabled={locked || !hydrated} onChange={event => assistant.setResumeId(event.target.value)}><option value="" disabled>选择简历</option>{assistant.documents.map(doc => <option key={doc.id} value={doc.id}>{doc.sourceFile}</option>)}</select></label>
       {running ? <Button variant="secondary" disabled={assistant.pausing} onClick={assistant.pause}>{assistant.pausing ? '当前步骤结束后暂停' : '暂停'}</Button> : <>
@@ -34,7 +38,8 @@ export function JobAssistant({ tools, envConfigured }: { tools: JobAssistantTool
       </>}
       <button className="text-label text-text-secondary underline" onClick={() => { setClientConfigured(!!getLlmSettings()); setSettingsOpen(true) }}>模型设置</button>
     </div>
-    <p className="mb-0 mt-2 text-meta leading-relaxed text-text-tertiary">从收录的官网和你提供的链接查找，先读取最多 8 个来源，未找到岗位时自动补充最多 4 个来源，最多核对 90 个候选，保留最多 30 个待核对或匹配岗位。会将所选简历文字和岗位要求发送给配置的模型，可能产生调用费用。条件和最近一次任务保存在本机浏览器。</p>
+    <p className="search-privacy">查找时，所选简历文字和岗位要求会发给你配置的模型，可能产生费用。搜索条件和最近一次任务保存在此浏览器。</p>
+    <details className="search-limits"><summary>查找范围与数量</summary>从已收录的官网和你提供的链接中先查找最多 8 个来源。如未找到岗位，再查最多 4 个来源。最多核对 90 个候选，保留最多 30 个待核对或匹配的岗位。</details>
     {hydrated && !assistant.documents.length && <p className="text-body text-warning">先到简历库导入一份简历，就可以开始。</p>}
     {assistant.error && <p role="alert" className="text-body text-danger">{assistant.error}</p>}
     {task && <div className="mt-4 border-t border-line pt-3">

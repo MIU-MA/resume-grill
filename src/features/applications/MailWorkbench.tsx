@@ -57,7 +57,7 @@ export function MailWorkbench({ mode = 'applications', badges, onNavigate, onHom
             setDrafts(items => items.map(item => item.id === id ? supplementCareerDraft(item, page) : item))
           }} onExtract={extractSelected} /> : null
 
-  const previewBlocker = snapshot?.fatalError || (snapshot?.running || pending > 0 ? '当前发送队列尚未结束。' : !selectedReadyDrafts.length ? '先勾选信息完整的邮件。' : !snapshot?.sender ? '先连接发件邮箱。' : !attachment && selectedReadyDrafts.some(draft => !preparationByJob[draft.id]?.tailoredResume) ? '选择简历附件后会自动继续核对。' : '')
+  const previewBlocker = snapshot?.fatalError || (snapshot?.running || pending > 0 ? '当前发送队列尚未结束。' : !selectedReadyDrafts.length ? '勾选已填好的邮件后即可预览。' : !snapshot?.sender ? '先连接发件邮箱。' : !attachment && selectedReadyDrafts.some(draft => !preparationByJob[draft.id]?.tailoredResume) ? '选择简历附件后会自动继续核对。' : '')
   const dialogEntry = recordDialog?.entry
   const dialogInitial: ApplicationRecordValues | undefined = dialogEntry ? {
     company: dialogEntry.company,
@@ -106,12 +106,12 @@ export function MailWorkbench({ mode = 'applications', badges, onNavigate, onHom
         <button className="mail-attachment flex min-w-0 max-w-full items-center gap-1.5 text-label text-text-secondary hover:text-text-primary" disabled={!hydrated || !!preview} title={attachment ? '更换本地简历附件' : '选择本地简历附件'} onClick={() => fileInput.current?.click()}><Paperclip size={14} className="shrink-0" /><span className="truncate" title={attachment?.name}>{attachment?.name ?? '选择简历附件'}</span><span className="shrink-0 text-text-tertiary">{attachmentSource ? `· ${savedDate(attachmentSource.updatedAt)} 版本` : attachment ? '· 更换' : ''}</span></button>
         <button className="text-label text-text-tertiary hover:text-text-primary" disabled={!hydrated || !!preview} aria-expanded={attachmentOpen} onClick={() => setAttachmentOpen(value => !value)}>{attachmentOpen ? '收起简历库' : '从简历库选择'}</button>
         <span className="text-meta text-text-tertiary">{snapshot?.sender?.address ?? '未设置发件邮箱'}</span>
-        <Button variant="link" className="text-label" onClick={() => openSettings('mail')}>设置</Button>
+        <Button variant="link" className="text-label" onClick={() => openSettings('mail')}>邮箱设置</Button>
         <Button variant="link" className="text-label text-text-secondary" disabled={!hydrated || !!preview} onClick={() => setDefaultsOpen(true)}>邮件模板</Button>
 
         </div>
         <div className="mail-toolbar-actions">
-        {previewBlocker && <span className="self-center text-meta text-text-secondary" role="status">{previewBlocker}</span>}
+        {previewBlocker && (drafts.length > 0 || !!snapshot?.fatalError) && <span className="self-center text-meta text-text-secondary" role="status">{previewBlocker}</span>}
         <Button variant="secondary" className="h-8 px-3 text-label" disabled={!hydrated || busy || !!preview} onClick={() => setAddOpen(true)}><Plus size={13} />添加岗位</Button>
         <Button variant="secondary" className="h-8 px-3 text-label" disabled={!hydrated || busy || !!preview} onClick={() => { setWebsiteChoices({}); setWebsiteIds(selectedDraftIds) }}>官网批量填写{selectedWebsiteCount ? ` (${selectedWebsiteCount})` : ''}</Button>
         <Button className="h-8 px-3 text-label" disabled={tab !== 'drafts' || !selectedReadyDrafts.length || busy || snapshot?.running || pending > 0 || !!snapshot?.fatalError} onClick={() => void run(preparePreview)}>预览并发送 {selectedReadyDrafts.length ? `(${selectedReadyDrafts.length})` : ''}</Button>

@@ -1,5 +1,6 @@
 'use client'
 
+import { PencilLine } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { tailoringChangeKey, type TailoringSection, type TailoringPlan } from '@/domain/resume-tailoring'
 
@@ -13,7 +14,7 @@ type Props = {
 
 export function ResumeParagraphEditor({ sections, plan, edits = {}, accepted, selected, disabled, onSelect, onChange, onReset, onlySelected, originals }: Props) {
   return <article className="tailoring-line-editor" aria-label="简历逐条编辑">
-    {!onlySelected && <p className="tailoring-line-note">点击任意一条直接修改，修改会自动进入当前新稿。</p>}
+    {!onlySelected && <p className="tailoring-line-note">点一条经历就能修改。要新增或移动段落，请用「全文重写」。</p>}
     {sections.filter(section => !onlySelected || selected?.startsWith(`${section.id}:`)).map(section => <section key={section.id} aria-label={section.title}>
       <h3>{section.title}</h3>
       {section.lines.map((line, lineIndex) => {
@@ -25,11 +26,11 @@ export function ResumeParagraphEditor({ sections, plan, edits = {}, accepted, se
         const modified = value !== original
         const label = `${section.title}第 ${lineIndex + 1} 条`
         return selected === key ? <div className="tailoring-line-active" key={key}>
-          <div className="tailoring-line-heading"><span>{label}</span>{modified && <button type="button" disabled={disabled} onClick={() => onReset(key)}>还原这条</button>}</div>
+          <div className="tailoring-line-heading"><span className="mr-auto">{label}</span>{modified && <button type="button" disabled={disabled} onClick={() => onReset(key)}>还原这条</button>}{!onlySelected && <button type="button" onClick={() => onSelect('')}>完成</button>}</div>
           <ParagraphInput label={`修改${label}`} value={value} disabled={disabled} onChange={text => onChange(key, text)} />
           {change && <details className="tailoring-line-suggestion"><summary>查看 AI 建议</summary><p>{change.after}</p><p>岗位要求：{change.requirement}</p><button type="button" disabled={disabled} onClick={() => onChange(key, change.after)}>使用这条建议</button></details>}
         </div> : <button key={key} type="button" className="tailoring-line" aria-label={`编辑${label}`} data-modified={modified} disabled={disabled} onClick={() => onSelect(key)}>
-          <span>{value || '此条已删除'}</span><small>{modified ? '已修改' : '修改'}</small>
+          <span>{value || '此条已删除'}</span><small>{modified ? '已修改' : <PencilLine size={14} />}</small>
         </button>
       })}
     </section>)}

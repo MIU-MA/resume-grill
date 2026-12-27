@@ -137,10 +137,10 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
     finally { setAdding(null) }
   }
   const readSiteNow = (site: { company: string; url: string }) => { void careers.readSite(site.company, site.url) }
-  return <section className="flex min-h-0 flex-1 flex-col bg-surface" aria-label="职位清单">
+  return <section className="jobs-browser flex min-h-0 flex-1 flex-col bg-surface" aria-label="职位清单">
     <div className="flex flex-none flex-wrap items-end justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
       <div>
-        <p className="m-0 text-body text-text-secondary">共 {rows.length} 个职位 · 已收录 {readCount} / {careerSites.length} 家官网。列表来自预置快照和本机读取缓存。</p>
+        <p className="m-0 text-body text-text-secondary"><strong>共 {rows.length} 个职位</strong>　已读取 {readCount} / {careerSites.length} 家官网<span className="max-md:hidden"> · 含预置和本机缓存的职位</span></p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" className="h-9 px-3 text-label" onClick={onOpenApplications}>查看投递清单</Button>
@@ -148,12 +148,12 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
         <Button className="h-9 px-3 text-label" onClick={() => setSourceOpen(true)}><RefreshCw size={14} />读取官网</Button>
       </div>
     </div>
-    {!connected && <div className="flex flex-none flex-wrap items-center gap-3 border-b border-line bg-warning-soft px-4 py-2 text-body text-warning sm:px-5"><span>读取官网岗位需要连接本机执行器。</span><button type="button" className="underline" onClick={onConnect}>连接本机</button></div>}
+    {!connected && <div className="flex flex-none flex-wrap items-center gap-3 border-b border-line bg-info-soft px-4 py-2 text-label text-info sm:px-5"><span><span className="max-md:hidden">当前可浏览已收录的职位。</span>读取官网岗位需要连接本机执行器。</span><button type="button" className="underline" onClick={onConnect}>连接本机</button></div>}
     {(careers.error || careers.busyUrl || catalogError) && <div className="flex flex-none items-center gap-2 border-b border-line px-4 py-2 text-body text-text-secondary sm:px-5" role="status">{careers.busyUrl ? <><RefreshCw size={14} className="animate-spin" />正在读取官网岗位…</> : careers.error || '预置岗位加载失败，可刷新页面或读取官网。'}</div>}
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-none flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5">
+      <div className="job-filters flex flex-none flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5">
         <label className="relative min-w-[180px] flex-1 sm:max-w-[360px]">
-          <input className="mail-input h-9 w-full" aria-label="筛选岗位" placeholder="筛选岗位、公司或链接" value={jobQuery} onChange={event => setJobQuery(event.target.value)} />
+          <input className="mail-input h-9 w-full" aria-label="筛选岗位" placeholder="搜索职位、公司或链接" value={jobQuery} onChange={event => setJobQuery(event.target.value)} />
         </label>
         <div className="flex items-center border border-line bg-white p-0.5" role="group" aria-label="按招聘类型筛选">
           {([['all', '全部'], ['campus', '校招'], ['social', '社招'], ['unknown', '未标注']] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={employment === key} className={`h-7 px-2.5 text-label ${employment === key ? 'bg-brand text-white' : 'text-text-secondary hover:bg-surface-hover'}`} onClick={() => setEmployment(key)}>{label}</button>)}
@@ -163,16 +163,16 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
           {Object.entries(DIRECTION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
         <select className="mail-input h-9 w-auto min-w-[150px]" aria-label="按公司筛选" value={company} onChange={event => setCompany(event.target.value)}>
-          <option value="">全部已读公司</option>
+          <option value="">全部公司</option>
           {readCompanies.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
         </select>
-        <button type="button" aria-pressed={onlyUnadded} className={`h-8 px-2.5 text-label ${onlyUnadded ? 'bg-brand text-white' : 'text-text-secondary hover:bg-surface-hover'}`} onClick={() => setOnlyUnadded(value => !value)}>只看未加入</button>
+        <button type="button" aria-pressed={onlyUnadded} className={`h-8 px-2.5 text-label ${onlyUnadded ? 'bg-brand text-white' : 'text-text-secondary hover:bg-surface-hover'}`} onClick={() => setOnlyUnadded(value => !value)}>未加入清单</button>
         <span className="ml-auto text-meta text-text-tertiary">{visible.length} 个</span>
       </div>
       {pickerPages.length > 0 && <div className="flex-none border-b border-line bg-surface-soft px-4 py-3 sm:px-5"><p className="mb-2 mt-0 text-body text-text-secondary">这个链接包含多个岗位，选择要加入清单的一个。</p><CareerPagePicker pages={pickerPages} existing={existingJobs} disabled={!connected || slots <= 0} onChoose={page => { onImported(page); setPickerPages([]) }} /></div>}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="grid grid-cols-[minmax(0,1fr)_150px_130px_110px_110px] items-center gap-2 border-b border-line bg-surface-soft px-4 py-2 text-meta text-text-tertiary max-[760px]:grid-cols-[minmax(0,1fr)_100px_110px]">
-          <span>公司 / 岗位</span><span className="max-[760px]:hidden">邮箱</span><span className="max-[760px]:hidden">来源</span><span>读取时间</span><span>操作</span>
+        <div className="grid grid-cols-[minmax(0,1fr)_150px_130px_110px_110px] items-center gap-2 border-b border-line bg-surface-soft px-4 py-2 text-meta text-text-tertiary max-[900px]:grid-cols-[minmax(0,1fr)_110px]">
+          <span>公司 / 岗位</span><span className="max-[900px]:hidden">邮箱</span><span className="max-[900px]:hidden">来源</span><span className="max-[900px]:hidden">读取时间</span><span>操作</span>
         </div>
         {!careers.hydrated ? <p className="px-4 py-10 text-body text-text-tertiary">正在读取岗位缓存…</p> : visible.length === 0 ? <div className="px-4 py-12 text-center">
           <p className="m-0 text-body font-medium">{rows.length === 0 ? readCount > 0 ? '已读取的官网里没有岗位' : '还没有读取岗位' : '没有符合筛选的岗位'}</p>
@@ -181,14 +181,15 @@ export function CareerJobsView({ connected, existingJobs, slots, discover, read,
         </div> : <div className="divide-y divide-line">
           {visible.map(row => {
             const added = existingJobs.some(job => sameJob(job, row))
-            return <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_150px_130px_110px_110px] items-center gap-2 px-4 py-3 max-[760px]:grid-cols-[minmax(0,1fr)_100px_110px]">
+            return <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_150px_130px_110px_110px] items-center gap-2 px-4 py-3 max-[900px]:grid-cols-[minmax(0,1fr)_110px]">
               <div className="min-w-0">
-                <a href={row.url} target="_blank" rel="noopener noreferrer" className="block truncate text-label font-semibold text-text-primary hover:text-accent">{row.role}</a>
+                <a href={row.url} target="_blank" rel="noopener noreferrer" className="block truncate text-label font-semibold text-text-primary hover:text-accent max-[900px]:whitespace-normal max-[900px]:break-words">{row.role}</a>
                 <span className="mt-0.5 block truncate text-meta text-text-tertiary">{row.company} · {EMPLOYMENT_LABELS[row.employment]} · {DIRECTION_LABELS[row.direction]}{row.kind === 'link' ? ' · 岗位链接' : ''}</span>
+                <span className="text-meta text-text-tertiary min-[901px]:hidden">{savedDate(row.fetchedAt)} 读取</span>
               </div>
-              <span className="truncate text-meta text-text-secondary max-[760px]:hidden">{row.email || '—'}</span>
-              <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" className="truncate text-meta text-text-tertiary underline max-[760px]:hidden">{hostname(row.sourceUrl)}</a>
-              <span className="text-meta text-text-tertiary">{savedDate(row.fetchedAt)}</span>
+              <span className="truncate text-meta text-text-secondary max-[900px]:hidden">{row.email || '—'}</span>
+              <a href={row.sourceUrl} target="_blank" rel="noopener noreferrer" className="truncate text-meta text-text-tertiary underline max-[900px]:hidden">{hostname(row.sourceUrl)}</a>
+              <span className="text-meta text-text-tertiary max-[900px]:hidden">{savedDate(row.fetchedAt)}</span>
               <div className="flex items-center gap-1">
                 <a href={row.url} target="_blank" rel="noopener noreferrer" className="grid size-8 place-items-center text-text-tertiary hover:text-text-primary" aria-label={`打开 ${row.role}`}><ExternalLink size={14} /></a>
                 <Button variant="secondary" className="h-7 px-2 text-label" aria-label={added ? `${row.role} 已加入` : `加入 ${row.role}`} disabled={!connected || slots <= 0 || added || adding === row.id} loading={adding === row.id} onClick={() => void add(row)}>{added ? '已加入' : '加入清单'}</Button>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { BossBatchHistory } from './BossBatchHistory'
-import { Plus, Trash2 } from 'lucide-react'
+import { History, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useSessionState } from '@/hooks/use-session-state'
 import { APPLICATION_STAGES, type ApplicationProgress, type ApplicationStage } from '@/domain/application-progress'
@@ -46,8 +46,8 @@ export function ApplicationHistoryView({ entries, progress, selectedId, loading 
   const filtered = !!query.trim() || !!stage || channel !== 'all'
   if (view === 'board') return <section className="flex min-h-0 flex-1 flex-col"><header className="flex gap-4 border-b border-line bg-white p-3"><strong>投递漏斗</strong><button onClick={() => setView('list')}>返回记录列表</button></header><ApplicationBoard entries={entries} progress={progress} onSelect={id => { onSelect(id); setQuery(''); setStage(''); setChannel('all'); setView('list'); setDetailOpen(true) }} /></section>
   return <section className="flex min-h-0 flex-1 flex-col bg-surface" aria-label="投递记录">
-    <div className="flex flex-none flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
-      <button className="h-9 px-3 text-label" onClick={() => setView('board')}>看板</button>
+    <div className="record-filters flex flex-none flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5" data-empty={!entries.length && !filtered}>
+      <button className="history-toggle h-9 px-3 text-label" onClick={() => setView('board')}>看板</button>
       <label className="relative min-w-[180px] flex-1 sm:max-w-[360px]">
         <input className="mail-input h-9 w-full" aria-label="搜索投递记录" placeholder="搜索公司、岗位、邮箱或链接" value={query} onChange={event => setQuery(event.target.value)} />
       </label>
@@ -63,14 +63,15 @@ export function ApplicationHistoryView({ entries, progress, selectedId, loading 
     </div>
 
     <BossBatchHistory />
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,440px)] max-[1080px]:block max-[1080px]:overflow-y-auto">
+    <div data-empty={!visible.length} className="record-layout grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(360px,440px)] max-[1080px]:block max-[1080px]:overflow-y-auto">
       <div className={`min-h-0 overflow-y-auto max-[1080px]:overflow-visible ${detailOpen && selected ? 'max-[1080px]:hidden' : ''}`}>
         <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_86px_104px_116px_36px] items-center gap-2 border-b border-line bg-surface-soft px-4 py-2 text-meta text-text-tertiary max-[760px]:grid-cols-[minmax(0,1fr)_86px_36px]">
           <span>公司 / 岗位</span><span>渠道</span><span className="max-[760px]:hidden">当前状态</span><span className="max-[760px]:hidden">记录时间</span><span aria-hidden="true" />
         </div>
-        {loading ? <p className="px-4 py-10 text-body text-text-tertiary">正在读取投递记录…</p> : visible.length === 0 ? <div className="px-4 py-12 text-center">
+        {loading ? <p className="px-4 py-10 text-body text-text-tertiary">正在读取投递记录…</p> : visible.length === 0 ? <div className="workspace-start px-4 py-12 text-center">
+          <History aria-hidden="true" />
           <p className="m-0 text-body font-medium">{filtered ? '没有符合筛选的记录' : '还没有投递记录'}</p>
-          <p className="mx-auto mt-2 max-w-md text-body leading-relaxed text-text-tertiary">{filtered ? '换一个关键词，或清除筛选。' : '官网直投、内推或没有草稿的投递，可以手动登记在这里。'}</p>
+          <p className="mx-auto mt-2 max-w-md text-body leading-relaxed text-text-tertiary">{filtered ? '换一个关键词，或清除筛选。' : '已在官网投过简历，或请朋友内推了？登记公司和岗位，之后就能跟踪回复和面试进度。'}</p>
           <div className="mt-4 flex justify-center gap-2">{filtered && <Button variant="secondary" onClick={() => { setQuery(''); setStage(''); setChannel('all') }}>清除筛选</Button>}<Button disabled={disabled || loading} onClick={onAdd}><Plus size={14} />登记投递</Button></div>
         </div> : <div className="divide-y divide-line">
           {visible.map(entry => {
@@ -103,7 +104,7 @@ export function ApplicationHistoryView({ entries, progress, selectedId, loading 
           onSaveProgress={changes => onSaveProgress(selected.id, changes)}
           onMailAction={(_job, action) => onMailAction(selected, action)}
           onReturnToDrafts={selected.kind === 'website' ? () => onReturnToDrafts(selected) : undefined}
-        /> : <div className="px-6 py-12 text-center"><p className="m-0 text-body font-medium">选择一条记录查看详情</p><p className="mt-2 text-body text-text-tertiary">可以查看进展、补充备注，或编辑手动登记的投递。</p></div>}
+        /> : <div className="px-6 py-12 text-center"><p className="m-0 text-body font-medium">选择一条投递记录</p><p className="mt-2 text-body text-text-tertiary">在这里更新进度、补充备注或修改手动登记的信息。</p></div>}
       </aside>
     </div>
   </section>

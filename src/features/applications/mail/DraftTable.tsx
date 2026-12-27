@@ -18,9 +18,9 @@ export function DraftTable({ drafts, selectedIds, disabled, onSelection, onUpdat
   const needsAttention = drafts.filter(draft => (draftIssues(draft).length || resumeLabels[draft.id]?.outdated) && !websiteLinks(draft).length)
   if (!drafts.length) return <div className="mail-empty text-body">
     <ListPlus size={24} strokeWidth={1.5} aria-hidden="true" />
-    <div><h2 className="mb-2 mt-0 text-section font-semibold">还没有待投递的条目</h2>
-    <p className="mb-4 leading-relaxed text-text-secondary">在上方填写收件邮箱即可预览邮件，也可以从官网导入岗位。</p>
-    <Button variant="secondary" disabled={disabled} onClick={onAdd}>添加邮件</Button></div>
+    <div><h2 className="mb-2 mt-0 text-section font-semibold">添加第一个投递岗位</h2>
+    <p className="mb-4 leading-relaxed text-text-secondary">有收件邮箱？点击「添加邮件」填写岗位和收件人。也可以从「职位清单」选择岗位。</p>
+    <Button disabled={disabled} onClick={onAdd}>添加邮件</Button></div>
   </div>
   return <section className="mail-draft-table flex min-h-0 flex-1 flex-col" aria-label="批量核对投递名单">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-5 py-2.5 text-body">

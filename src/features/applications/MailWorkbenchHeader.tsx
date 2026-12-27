@@ -24,7 +24,7 @@ export function MailWorkbenchHeader({ isJobs, isCareers, tab, connected, connect
   const title = isJobs ? '职位清单' : isCareers ? 'AI 找岗位' : tab === 'history' ? '投递记录' : '投递清单'
   return <>
     <h1 className="m-0 whitespace-nowrap text-title font-semibold">{title}</h1>
-    <button type="button" className="flex items-center gap-1.5 text-meta text-text-secondary hover:text-text-primary" onClick={onOpenStatus} title="查看运行状态与连接设置"><i className={`size-2 rounded-full ${connected ? connectionError ? 'bg-warning' : 'bg-success' : 'bg-line-strong'}`} />{connected ? connectionError ? '连接中断' : '已连接' : '未连接'}</button>
+    <button type="button" className="flex items-center gap-1.5 text-meta text-text-secondary hover:text-text-primary" onClick={onOpenStatus} title="查看运行状态与连接设置"><i className={`size-2 rounded-full ${connected ? connectionError ? 'bg-warning' : 'bg-success' : 'bg-line-strong'}`} />{connected ? connectionError ? '连接中断' : '已连接' : '本机未连接'}</button>
     {!isJobs && !isCareers && tab === 'history' && (pending > 0 || running) && <div className="flex items-center gap-2 text-meta text-text-secondary">
       <span className="max-sm:hidden">{running ? (paused ? '完成当前邮件后暂停' : '正在发送') : `待继续 ${pending} 封`}</span>
       <Button variant="secondary" className="h-7 px-2 text-label" disabled={busy || !senderReady || !!fatalError} onClick={onQueue}>{running ? <Pause size={12} /> : <Play size={12} />}{running ? '暂停' : '继续发送'}</Button>

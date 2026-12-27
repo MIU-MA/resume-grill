@@ -79,7 +79,7 @@ export function InterviewComposer({
               value={answer}
               onChange={(event) => onAnswerChange(event.target.value)}
               disabled={loading}
-              placeholder="写下你的回答，也可以用语音输入…"
+              placeholder="像面试时一样回答。可以打字，也可以用语音输入。"
               rows={2}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
@@ -119,7 +119,7 @@ export function InterviewComposer({
               )}
             </div>
             <div className="flex items-center justify-between gap-3 max-[640px]:items-end">
-              <span className="text-meta text-text-tertiary max-[640px]:hidden">Enter 发送 · Shift + Enter 换行</span>
+              <span className="text-meta text-text-tertiary max-[640px]:hidden">Enter 提交 · Shift + Enter 换行</span>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {speech.supported && (
                   <Button

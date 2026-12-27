@@ -16,17 +16,17 @@ export function KnowledgeList({
   return (
     <div className="overflow-hidden rounded-lg bg-white shadow-card ring-1 ring-black/[0.03]">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div className="text-body font-bold">条目列表</div>
+        <div className="text-body font-bold">笔记列表</div>
         <div className="text-meta text-text-tertiary">{items.length} 条</div>
       </div>
       {items.length === 0 ? (
         <div className="px-6 py-14 text-center">
           <Lightbulb size={22} className="mx-auto mb-3 text-text-tertiary" />
           <p className="m-0 text-body font-semibold text-text-primary">
-            没有匹配的条目
+            没有符合条件的笔记
           </p>
           <p className="mt-1.5 text-meta text-text-tertiary">
-            调整筛选条件，或完成一次模拟面试后再来看看。
+            切换到「全部」，或换一个笔记来源。
           </p>
         </div>
       ) : (

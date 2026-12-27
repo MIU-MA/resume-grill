@@ -78,7 +78,7 @@ export function InterviewView({
   }, [currentQuestion, turns.length])
 
   return (
-    <main className="flex h-full min-h-0 w-full min-w-0 overflow-hidden bg-surface min-[1200px]:border-r min-[1200px]:border-line">
+    <main className="interview-room flex h-full min-h-0 w-full min-w-0 overflow-hidden bg-surface min-[1200px]:border-r min-[1200px]:border-line">
       {/* 主面试区 */}
       <div className="flex-1 flex flex-col min-w-0">
         <InterviewHeader
@@ -96,7 +96,7 @@ export function InterviewView({
         />
 
         <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
-          {onStyleChange && <label className="mb-3 flex items-center gap-3 text-label">面试官风格<select disabled={loading || done} value={style} onChange={event => onStyleChange(event.target.value as 'standard' | 'probing' | 'supportive')}><option value="standard">自然提问</option><option value="probing">深入追问</option><option value="supportive">引导解释</option></select></label>}
+          {onStyleChange && <label className="mb-3 flex items-center gap-3 text-label">提问方式<select disabled={loading || done} value={style} onChange={event => onStyleChange(event.target.value as 'standard' | 'probing' | 'supportive')}><option value="standard">自然提问</option><option value="probing">深入追问</option><option value="supportive">引导解释</option></select></label>}
           <div className="mx-auto max-w-[clamp(720px,44vw,940px)]">
             {error && (
               <div className="rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 mb-6 text-body text-danger">{error}</div>
