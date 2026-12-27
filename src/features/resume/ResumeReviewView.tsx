@@ -76,7 +76,6 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
   })
   return (
     <section className="resume-workbench flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <ResumeFitPanel text={editingText} jd={jobDescription} disabled={analyzing || revisionBusy || leaving || revisionConflict} onChange={updateText} />
       <header className="flex h-14 flex-none items-center gap-4 border-b border-line px-4 sm:px-6">
         <button type="button" className="grid size-8 place-items-center text-text-secondary hover:bg-surface-hover md:hidden" onClick={openNav} aria-label="打开导航"><Menu size={16} /></button>
         <strong className="flex-none text-body font-semibold">{embedded ? '简历检查' : 'Resume Grill'}</strong>
@@ -84,7 +83,7 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
         <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-text-secondary">{documentPicker ?? <><FileText size={14} className="flex-none max-sm:hidden" /><span className="truncate">{sourceFile}</span></>}</span>
         <span className="flex-none text-meta text-text-tertiary max-md:hidden">{editingText.length} 字 · {pdf.artifact?.pageCount ?? extracted.pageCount} 页</span>
         <div className="flex flex-none items-center gap-1">
-          {onDownloadResume && <Button aria-label="下载简历" title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant="ghost" disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className="max-sm:hidden">下载简历</span></Button>}
+          {onDownloadResume && <Button aria-label="下载简历" title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant="primary" disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className="max-sm:hidden">下载简历</span></Button>}
           {!embedded && <Button aria-label="邮箱投递" className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionBusy || leaving} onClick={() => { void leaveReview(onApplications) }}><Mail size={15} /><span className="max-sm:hidden">邮箱投递</span></Button>}
           {!embedded && <Button aria-label="模型设置" className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionBusy || leaving} onClick={() => openSettings('model')}><Settings size={15} /><span className="max-sm:hidden">模型设置</span></Button>}
           {!embedded && <Button aria-label="返回简历库" className="h-8 px-2.5 text-label" variant="ghost" onClick={() => { void leaveReview(onBack) }} disabled={analyzing || revisionBusy || leaving}><ArrowLeft size={15} /><span className="max-sm:hidden">简历库</span></Button>}
@@ -97,10 +96,14 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
         <button type="button" className="ml-auto text-text-secondary underline underline-offset-4" disabled={analyzing || revisionBusy || leaving} onClick={() => { void leaveReview(onApplications) }}>返回投递清单</button>
       </div>}
 
-      <div className="flex h-12 flex-none items-stretch gap-2 border-b border-line px-4 sm:px-6" role="tablist" aria-label="简历检查视图">
+      <div className="flex flex-none flex-wrap items-center justify-between gap-x-2 border-b border-line px-2 sm:px-6">
+      <div className="flex h-12 items-stretch sm:gap-2" role="tablist" aria-label="简历检查视图">
         <ReviewTab active={tab === 'diagnosis'} onClick={() => setTab('diagnosis')}>{jobContext ? '岗位匹配检查' : '简历检查'}</ReviewTab>
         <ReviewTab active={tab === 'structure'} onClick={() => setTab('structure')}>练习内容</ReviewTab>
         <ReviewTab active={tab === 'raw'} onClick={() => setTab('raw')}>修改全文</ReviewTab>
+      </div>
+
+      <ResumeFitPanel text={editingText} jd={jobDescription} disabled={analyzing || revisionBusy || leaving || revisionConflict} onChange={updateText} />
       </div>
 
       {(tab === 'raw' || revisionDraft) && <div className="resume-edit-layout-row">
@@ -133,7 +136,7 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] min-[1100px]:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.1fr)]">
               <div className={`min-h-0 min-w-0 flex-col ${mobileDocument ? 'hidden min-[1100px]:flex' : 'flex'}`}>
-                {tab === 'diagnosis' ? <ResumeDiagnosisStep diagnosis={diagnosis} configured={envConfigured || clientConfigured} demo={demo} analyzing={analyzing || revisionBusy || leaving} jobDescription={jobDescription} onJobDescriptionChange={setJobDescription} onConfigure={() => openSettings('model')} revisionPending={revisionPending || draftSaveState !== 'saved'} onIssueSelect={evidence => setEditRequest({ evidence, time: Date.now() })} renderIssueEditor={evidence => <div className="mt-4"><Button variant="secondary" className="h-8 px-3 text-label" disabled={analyzing || revisionBusy || leaving || revisionConflict || diagnosis.loading} onClick={() => { setEditRequest({ evidence, time: Date.now() }); setMobileDocument(true) }}>定位并修改</Button></div>} />
+                {tab === 'diagnosis' ? <ResumeDiagnosisStep onEdit={() => { setMobileDocument(false); setTab('raw') }} diagnosis={diagnosis} configured={envConfigured || clientConfigured} demo={demo} analyzing={analyzing || revisionBusy || leaving} jobDescription={jobDescription} onJobDescriptionChange={setJobDescription} onConfigure={() => openSettings('model')} revisionPending={revisionPending || draftSaveState !== 'saved'} onIssueSelect={evidence => setEditRequest({ evidence, time: Date.now() })} renderIssueEditor={evidence => <div className="mt-4"><Button variant="secondary" className="h-8 px-3 text-label" disabled={analyzing || revisionBusy || leaving || revisionConflict || diagnosis.loading} onClick={() => { setEditRequest({ evidence, time: Date.now() }); setMobileDocument(true) }}>定位并修改</Button></div>} />
                   : writingMode === 'full' || !paragraphSections.length ? <ResumeTextEditor text={revisionConflict ? text : editingText} analyzing={analyzing || revisionBusy || leaving || revisionConflict || diagnosis.loading} onTextChange={updateText} /> : <ScrollArea aria-label="简历段落滚动区" className="bg-surface-soft p-4"><ResumeParagraphEditor sections={paragraphSections} originals={originalParagraphs} selected={editingParagraph} disabled={analyzing || revisionBusy || leaving || revisionConflict || diagnosis.loading} onSelect={setEditingParagraph} onChange={changeParagraph} onReset={resetParagraph} /></ScrollArea>}
               </div>
               <div className={`min-h-0 min-w-0 flex-col ${mobileDocument ? 'flex' : 'hidden min-[1100px]:flex'}`}>
@@ -179,7 +182,7 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
       {!(tab === 'raw' && revisionDraft) && <footer className="flex min-h-14 flex-none flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-soft px-4 py-2.5 sm:px-6">
         <span className="flex flex-col gap-1 text-meta text-text-tertiary" role="status">
           <span className={saveState === 'error' ? 'text-danger' : ''}>{saveState === 'saving' ? '正在保存到本地…' : saveState === 'saved' ? '已保存到此浏览器' : '本地保存失败，请导出检查结果备份。'}</span>
-          {revisionPending ? '保存新稿后可以重新检查或练习。' : tab === 'raw' ? '原文件保留，修改另存为新稿。' : selectedCandidates.length > 0 ? `已选 ${selectedCandidates.length} 条练习内容` : '到「练习内容」中选几条经历。'}
+          {revisionPending ? '保存新稿后可以重新检查或练习。' : tab === 'raw' ? '原文件保留，修改另存为新稿。' : selectedCandidates.length > 0 ? `已选 ${selectedCandidates.length} 条练习内容` : '想练面试？先在「练习内容」里选择经历。'}
         </span>
         {tab !== 'raw' && <div className="flex items-center gap-2">
           <Button variant="primary" className="h-9 whitespace-nowrap px-4 text-label" disabled={workflowBlocked || selectedCandidates.length === 0} onClick={submit}>
@@ -201,7 +204,7 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
 
 function ReviewTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" role="tab" aria-selected={active} onClick={onClick} className={['border-b-2 px-3 text-label font-medium', active ? 'border-brand text-text-primary' : 'border-transparent text-text-tertiary hover:text-text-secondary'].join(' ')}>
+    <button type="button" role="tab" aria-selected={active} onClick={onClick} className={['border-b-2 px-1.5 sm:px-3 text-label font-medium', active ? 'border-brand text-text-primary' : 'border-transparent text-text-tertiary hover:text-text-secondary'].join(' ')}>
       {children}
     </button>
   )

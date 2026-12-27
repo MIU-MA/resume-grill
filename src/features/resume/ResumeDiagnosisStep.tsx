@@ -14,12 +14,13 @@ type Props = {
   jobDescription: string
   onJobDescriptionChange: (value: string) => void
   onConfigure: () => void
+  onEdit?: () => void
   revisionPending?: boolean
   renderIssueEditor?: (evidence: string) => ReactNode
   onIssueSelect?: (evidence: string) => void
 }
 
-export function ResumeDiagnosisStep({ diagnosis, configured, demo, analyzing, jobDescription, onJobDescriptionChange, onConfigure, revisionPending = false, renderIssueEditor, onIssueSelect }: Props) {
+export function ResumeDiagnosisStep({ diagnosis, configured, demo, analyzing, jobDescription, onJobDescriptionChange, onConfigure, onEdit, revisionPending = false, renderIssueEditor, onIssueSelect }: Props) {
   const [jobOpen, setJobOpen] = useState(false)
   const actions = <>
     <Button className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionPending} aria-expanded={jobOpen} onClick={() => setJobOpen(!jobOpen)}>岗位描述{jobDescription.trim() ? ' · 已填写' : ''}</Button>
@@ -48,7 +49,19 @@ export function ResumeDiagnosisStep({ diagnosis, configured, demo, analyzing, jo
       {notice}
       {diagnosis.report ? <div className="min-h-0 flex-1"><ResumeDiagnosisReport diagnosis={diagnosis.report} showToolbar={false} renderIssueEditor={renderIssueEditor} onIssueSelect={onIssueSelect} /></div>
         : !diagnosis.loading && <div className="min-h-0 flex-1 overflow-y-auto px-6 py-10 text-body leading-relaxed text-text-tertiary">
-          {diagnosis.stale ? '重新检查后，建议会显示在这里。' : configured || demo ? '点击「开始检查」，查看这份简历有哪些地方可以改。' : '先在模型设置里填好 Key，就能检查这份简历。'}
+          {diagnosis.stale ? '重新检查后，建议会显示在这里。' : configured || demo ? '点击「开始检查」，查看这份简历有哪些地方可以改。' : '先核对下面三项，再下载简历。想让 AI 提供修改建议，可以在上方配置模型。'}
+          {!configured && !demo && !diagnosis.stale && <div className="mt-5 text-text-primary">
+            <h3 className="mb-3 text-section font-semibold">投递前自查</h3>
+            {[
+              ['联系方式', '手机号和邮箱是否正确？作品链接能否打开？'],
+              ['个人贡献', '课程项目、社团活动或工作经历中，哪些任务是你亲自完成的？'],
+              ['结果与证据', '用交付的作品、观察到的变化或反馈说明结果。没有可靠数据时，不必硬凑数字。'],
+            ].map(([label, hint]) => <div key={label} className="border-t border-line py-3">
+              <strong className="font-medium">{label}</strong>
+              <p className="mt-1 leading-relaxed text-text-secondary">{hint}</p>
+            </div>)}
+            {onEdit && <Button className="mt-2" variant="secondary" disabled={analyzing} onClick={onEdit}>修改简历内容</Button>}
+          </div>}
         </div>}
     </section>
   )

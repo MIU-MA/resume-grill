@@ -95,6 +95,14 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
           clientConfigured={workspace.clientConfigured}
           onClientChanged={workspace.refreshClientLlm}
           savedDocuments={workspace.savedDocuments}
+          onCreated={async (document, warning) => {
+            workspace.setSavedDocuments(current => [document, ...current.filter(item => item.id !== document.id)])
+            if (warning) workspace.showToast(warning)
+            if (!await canSwitchResume()) return
+            interview.reset()
+            restoredRef.current = false
+            analysis.openResumeDocument(document)
+          }}
           onOpenDocument={async document => { if (!await canSwitchResume()) return; interview.reset(); restoredRef.current = false; analysis.openResumeDocument(document) }}
           onDeleteDocument={analysis.removeResumeDocument}
           savedRecords={workspace.savedRecords}

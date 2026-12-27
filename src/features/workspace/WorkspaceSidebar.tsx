@@ -163,7 +163,7 @@ export function WorkspaceSidebar({
 function renderBadge(key: Mode, badges: SidebarBadges) {
   switch (key) {
     case 'audit':
-      return <span className="workspace-nav-count">{badges.claimTotal}</span>
+      return badges.claimTotal > 0 ? <span className="workspace-nav-count">{badges.claimTotal}</span> : null
     case 'interview':
       return badges.testingActive > 0
         ? <span className="workspace-nav-count" title={`${badges.testingActive} 个进行中`}>{badges.testingActive}</span>

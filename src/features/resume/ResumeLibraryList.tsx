@@ -24,7 +24,15 @@ export function ResumeLibraryList({ records, documents, onOpenRecord, onOpenDocu
   const confirmation = useConfirmation()
   const [error, setError] = useState('')
   const [versions, setVersions] = useState(false)
-  return <>{confirmation.dialog}<button className="my-3 text-label" aria-expanded={versions} onClick={() => setVersions(value => !value)}>{versions ? '收起版本关系' : '版本关系与比较'}</button>{versions && <ResumeVersionTree onOpen={onOpenDocument} />}<label className="mail-label py-3">搜索简历<input className="mail-input" placeholder="姓名、文件名或岗位 · 最近打开的排在前面" value={search} onChange={event => setSearch(event.target.value)} /></label>{error && <p role="alert" className="text-body text-danger">{error}</p>}<div className="max-h-[440px] divide-y divide-line overflow-y-auto">
+  return <>{confirmation.dialog}
+    <div className="library-tools">
+      <input aria-label="搜索简历" type="search" className="mail-input" placeholder="搜索姓名、文件名或岗位" value={search} onChange={event => setSearch(event.target.value)} />
+      <button type="button" aria-expanded={versions} onClick={() => setVersions(value => !value)}>{versions ? '收起版本' : '比较版本'}</button>
+    </div>
+    {versions && <ResumeVersionTree onOpen={onOpenDocument} />}
+    {error && <p role="alert" className="text-body text-danger">{error}</p>}
+    {!entries.length && <p className="py-6 text-body text-text-secondary">没有匹配的简历。<button type="button" className="underline" onClick={() => setSearch('')}>清空搜索</button></p>}
+    <div className="max-h-[440px] divide-y divide-line overflow-y-auto">
     {entries.map(({ id, document, record, updatedAt }) => {
       const title = record?.analysis.candidate ?? document!.sourceFile
       const job = document?.jobContext ?? record?.analysis.jobContext
@@ -34,12 +42,12 @@ export function ResumeLibraryList({ records, documents, onOpenRecord, onOpenDocu
       return <div key={id} className="library-file-row flex items-center gap-3 px-3 py-4 hover:bg-surface-soft">
         <span className="library-file-icon max-sm:hidden"><FileText size={20} strokeWidth={1.5} /></span>
         <button type="button" className="min-w-0 flex-1 text-left" onClick={open}>
-          <strong className="block truncate text-label font-semibold">{title}</strong>
+          <strong className="block truncate text-body font-semibold">{title}</strong>
           {job && <span className="mt-1 block truncate text-label text-brand">{job.company} / {job.role} · 版本 {job.resumeVersion.slice(0, 8)}</span>}
-          <span className="mt-1 block truncate text-label text-text-tertiary">{document?.sourceFile ?? record?.analysis.sourceFile} · {new Date(updatedAt).toLocaleDateString('zh-CN')}</span>
-          <span className="mt-1 block text-label text-text-secondary"><span className="workbench-status" data-tone={document?.review?.diagnosis || record?.analysis.diagnosis ? 'success' : 'info'}>{document?.review?.diagnosis || record?.analysis.diagnosis ? '已检查' : '已导入'}</span>{record ? ` · 已练习 ${completed} 次` : ' · 尚未开始练习'}</span>
+          <span className="mt-1 block truncate text-label text-text-tertiary">{record && <>{record.analysis.sourceFile} · </>}更新于 {new Date(updatedAt).toLocaleDateString('zh-CN')}</span>
+          <span className="mt-1 block text-label text-text-secondary"><span className="workbench-status" data-tone={document?.review?.diagnosis || record?.analysis.diagnosis ? 'success' : 'info'}>{document?.review?.diagnosis || record?.analysis.diagnosis ? '已检查' : document?.id.startsWith('resume-document:composed:') ? '已创建' : '已导入'}</span>{record ? ` · 已练习 ${completed} 次` : ' · 尚未开始练习'}</span>
         </button>
-        <div className="flex flex-none items-center gap-2 text-body">
+        <div className="library-row-actions flex flex-none items-center gap-2 text-body">
           {document && <button type="button" className="px-1 py-2 text-text-secondary hover:text-text-primary" onClick={() => { markRecent(); onOpenDocument(document) }}>查看简历</button>}
           {record && <button type="button" className="px-1 py-2 text-brand" onClick={() => { markRecent(); onOpenRecord(record) }}>{Object.values(record.sessions).flat().some(session => session.status === 'in_progress') ? '继续面试' : '打开练习'}</button>}
           <button type="button" className="grid size-8 place-items-center text-text-tertiary hover:text-danger" aria-label={`删除 ${title}`} onClick={async () => {

@@ -13,3 +13,10 @@ export const DEFAULT_RESUME_TEMPLATE: ResumeTemplateId = 'classic'
 export function resumeTemplateId(value: unknown): ResumeTemplateId {
   return value === 'original' || RESUME_TEMPLATES.some(template => template.id === value) ? value as ResumeTemplateId : DEFAULT_RESUME_TEMPLATE
 }
+
+const shortNames: Partial<Record<ResumeTemplateId, string>> = {
+  brilliant: '蓝色分节', meowth: '砖红分栏', persian: '黑白简约', typst: '日期侧列',
+}
+export function templateLabel(template: typeof RESUME_TEMPLATES[number]) {
+  return shortNames[template.id] ?? template.name
+}

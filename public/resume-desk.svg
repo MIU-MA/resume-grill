@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 408 240" fill="none">
+ <defs>
+  <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#8ea3be" opacity=".42"/></pattern>
+  <linearGradient id="folder" x2="0.8" y2="1"><stop stop-color="#809fe9"/><stop offset="1" stop-color="#4266b8"/></linearGradient>
+  <linearGradient id="ink"><stop stop-color="#1a2f4a"/><stop offset=".45" stop-color="#465775"/><stop offset=".55" stop-color="#1e324b"/><stop offset="1" stop-color="#122437"/></linearGradient>
+  <filter id="shadow" x="-35%" y="-30%" width="180%" height="180%"><feDropShadow dx="2" dy="5" stdDeviation="5" flood-color="#1e365a" flood-opacity=".2"/></filter>
+ </defs>
+ <path fill="url(#grid)" d="M22 12h370v219H22z"/>
+ <g transform="rotate(-12 180 132)" filter="url(#shadow)">
+  <path d="M75 64h60l13 12h126v123H75z" fill="url(#folder)"/>
+  <path d="M75 83h199" stroke="#b7ccff"/>
+  <path d="M88 169h72v18H88z" fill="#d8e4ff"/><path d="M96 176h30m-30 5h48" stroke="#6686cf" stroke-width="2"/>
+ </g>
+ <g transform="rotate(9 235 130)" filter="url(#shadow)">
+  <path d="M156 23h134v189H156z" fill="#fbfcff" stroke="#b1c3dc"/>
+  <path d="M150 19h134v189H150z" fill="white" stroke="#c2cee0"/>
+  <path d="M163 34h24v28h-24z" fill="#d8e5ff"/>
+  <circle cx="175" cy="44" r="5.6" fill="#7193dc"/><path d="M166 62v-2a9 9 0 0118 0v2z" fill="#7193dc"/>
+  <path d="M194 39h37" stroke="#263851" stroke-width="5"/>
+  <path d="M194 49h66m-66 7h48" stroke="#b2c2d8" stroke-width="2.5"/>
+  <path d="M163 74h108M163 116h108M163 164h108" stroke="#99afd6"/>
+  <path d="M163 82h27m-27 42h28m-28 48h28" stroke="#4166bc" stroke-width="4"/>
+  <path d="M163 92h102m-102 6h94m-94 6h70m-70 30h100m-100 6h98m-98 6h82m-82 6h90m-90 30h105m-105 6h70" stroke="#c2cddc" stroke-width="2.5"/>
+  <path d="M247 98h14m-64 48h41" stroke="#f2ab52" stroke-width="4" opacity=".7"/>
+  <path d="M256 28V16a5 5 0 0110 0v21a3 3 0 01-6 0V21" stroke="#536985" stroke-width="2"/>
+ </g>
+ <g transform="rotate(32 293 141)" filter="url(#shadow)">
+  <rect x="287" y="61" width="13" height="130" rx="3" fill="url(#ink)"/>
+  <path d="M287 191h13l-6.5 20z" fill="#e3ac67"/><path d="M291.5 205h4l-2 7z" fill="#162943"/>
+  <path d="M287 70h13m-13 35h13m-13 83h13" stroke="#e8b76d" stroke-width="3"/>
+  <path d="M296 68h5v30" stroke="#f5ca87" stroke-width="2"/>
+ </g>
+ <path d="M87 36v22m-11-11h22M329 191v16m-8-8h16" stroke="#5272b9" stroke-width="2"/>
+ <circle cx="317" cy="46" r="5" fill="#eda757"/><circle cx="61" cy="149" r="4" stroke="#809bd5" stroke-width="2"/>
+</svg>
