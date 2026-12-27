@@ -17,6 +17,10 @@ export function normalizeResumeDocumentText(rawText: string): string {
   }).join('')
 }
 
+export function isResumeHeading(label: string): boolean {
+  return SECTION_HEADING.test(label.trim()) || /^#{1,3}\s+\S.{0,29}$/.test(label.trim())
+}
+
 function isName(text: string): boolean {
   if (/^(?:姓名\s*[:：]\s*)[\p{L}·・ .'-]{2,40}$/u.test(text)) return true
   if (/(?:简历|求职|开发|工程|设计|经理|技术|工作|应聘|毕业|实习|resume|curriculum|developer|engineer|designer|manager)/i.test(text)) return false
@@ -28,7 +32,7 @@ export function resumeDocumentParagraphs(rawText: string): ResumeDocumentParagra
   return normalizeResumeDocumentText(rawText).split('\n').map((text, index) => {
     const label = text.trim()
     if (!label) return { text, kind: 'blank' }
-    if (SECTION_HEADING.test(label) || /^#{1,3}\s+\S.{0,29}$/.test(label)) return { text, kind: 'heading' }
+    if (isResumeHeading(label)) return { text, kind: 'heading' }
     if (index === 0 && isName(label)) return { text, kind: 'name' }
     return { text, kind: 'body' }
   })

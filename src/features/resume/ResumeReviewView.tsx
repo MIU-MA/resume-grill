@@ -79,6 +79,10 @@ export function ResumeReviewView({ documentId, sourceFile, demo, extracted, anal
     initialPhoto, fromTemplate, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume,
     initialTab: initialTab ?? (openEditor ? 'raw' : undefined),
   })
+  const wordImport = /\.docx$/i.test(sourceFile) && !fromTemplate
+  const downloadLabel = fromTemplate ? '下载 PDF' : wordImport ? '下载原 Word' : '下载简历'
+  const missingPages = extracted.pagesWithoutText ?? []
+  const pageCountChanged = canUseOriginal && pdf.artifact && extracted.pageCount !== pdf.artifact.pageCount
   return (
     <section className="resume-workbench flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="document-bar flex h-14 flex-none items-center gap-4 border-b border-line px-4 sm:px-6">
@@ -86,15 +90,18 @@ export function ResumeReviewView({ documentId, sourceFile, demo, extracted, anal
         <strong className="flex-none text-body font-semibold">{embedded ? '简历工作台' : 'Resume Grill'}</strong>
         <span className="h-4 w-px flex-none bg-line" />
         <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-text-secondary">{documentPicker ?? <><FileText size={14} className="flex-none max-sm:hidden" /><span className="truncate">{sourceFile}</span></>}</span>
-        <span className="flex-none text-meta text-text-tertiary max-md:hidden">{editingText.length} 字 · {pdf.artifact?.pageCount ?? extracted.pageCount} 页</span>
+        <span className="flex-none text-meta text-text-tertiary max-md:hidden">{editingText.length} 字 · {pageCountChanged && `原稿 ${extracted.pageCount} 页 → 新稿 `}{pdf.artifact?.pageCount ?? extracted.pageCount} 页</span>
         <div className="flex flex-none items-center gap-1">
-          {onDownloadResume && !revisionDraft && <Button aria-label={fromTemplate ? '下载 PDF' : '下载简历'} title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant="primary" disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className={fromTemplate ? '' : 'max-sm:hidden'}>{fromTemplate ? '下载 PDF' : '下载简历'}</span></Button>}
+          {onDownloadResume && !revisionDraft && <Button aria-label={downloadLabel} title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant="primary" disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className={fromTemplate ? '' : 'max-sm:hidden'}>{downloadLabel}</span></Button>}
           {!embedded && <Button aria-label="邮箱投递" className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionBusy || leaving} onClick={() => { void leaveReview(onApplications) }}><Mail size={15} /><span className="max-sm:hidden">邮箱投递</span></Button>}
           {!embedded && <Button aria-label="模型设置" className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionBusy || leaving} onClick={() => openSettings('model')}><Settings size={15} /><span className="max-sm:hidden">模型设置</span></Button>}
           {!embedded && <Button aria-label="返回简历库" className="h-8 px-2.5 text-label" variant="ghost" onClick={() => { void leaveReview(onBack) }} disabled={analyzing || revisionBusy || leaving}><ArrowLeft size={15} /><span className="max-sm:hidden">简历库</span></Button>}
         </div>
       </header>
 
+      {missingPages.length > 0 && <p role="alert" className="m-0 border-b border-line bg-brand-soft px-4 py-2 text-label">
+        第 {missingPages.slice(0, 5).join('、')}{missingPages.length > 5 ? ' 等' : ''} 页未读到文字。换模板时这些页的图片不会自动带入，请对照原文件补全内容。
+      </p>}
       {jobContext && <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-brand-soft px-4 py-2 text-body sm:px-6">
         <strong className="font-medium">{jobContext.company} / {jobContext.role}</strong>
         <span className="text-text-secondary">{sourceFile} · 版本 {jobContext.resumeVersion.slice(0, 8)}</span>

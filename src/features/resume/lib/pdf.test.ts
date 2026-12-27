@@ -54,3 +54,35 @@ describe('reconstructPdfPage', () => {
     ])
   })
 })
+
+describe('PDF 阅读顺序', () => {
+  const item = (str: string, x: number, y: number, width = 72) =>
+    ({ str, width, height: 11, transform: [11, 0, 0, 11, x, y] })
+
+  it('整行标题后分别读取左右栏，不把侧栏联系方式插进工作经历', () => {
+    const left = ['联系方式', 'zhou@example.com', '138 0000 1111', '教育背景', '江海大学']
+    const right = ['工作经历', '远帆科技', '负责订单分析', '项目经历', '会员留存分析']
+    const rows = left.flatMap((s, i) => [item(right[i], 210, 700 - 25 * i), item(s, 32, 700 - 25 * i)])
+    const text = reconstructPdfPage([item('个人简历', 32, 745, 450), ...rows, item('个人作品链接', 32, 520, 340)])
+    expect(text.split('\n')).toEqual(['个人简历', ...left, ...right, '个人作品链接'])
+  })
+
+  it('侧栏只有标题时保留每行的标题和正文顺序', () => {
+    const titles = ['教育背景', '工作经历', '项目经历', '专业技能']
+    const body = ['江海大学', '远帆科技', '会员留存分析', '数据可视化']
+    const rows = titles.flatMap((s, i) => [item(s, 32, 700 - 25 * i), item(body[i], 210, 700 - 25 * i)])
+    expect(reconstructPdfPage(rows).split('\n')).toEqual(titles.flatMap((s, i) => [s, body[i]]))
+  })
+
+  it('紧跟列表的标题不被拼到上一条经历', () => {
+    expect(reconstructPdfPage([item('- 订单分析', 42, 600), item('项目经历', 42, 585)])).toBe('- 订单分析\n项目经历')
+  })
+
+  it('重新导入紧凑排版时不合并项目日期、正文、技能和作品链接', () => {
+    const lines = [
+      '会员留存分析 | 2024.03 - 2024.09', '按渠道拆分新客，比较 7 日和 30 日留存。',
+      'Excel、SQL、Figma、英语 CET-6', '作品集 案例与调研报告 (https://example.com/lin-work)', '个人主页 https://example.com/lin',
+    ]
+    expect(reconstructPdfPage(lines.map((s, i) => item(s, 42, 600 - 15 * i)))).toBe(lines.join('\n'))
+  })
+})
