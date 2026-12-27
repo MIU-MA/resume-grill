@@ -54,6 +54,7 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
           <ReviewWorkspace badges={sidebarBadges} onNavigate={handleTabChange} onHome={() => push('upload')} envConfigured={workspace.envConfigured} clientConfigured={workspace.clientConfigured} onClientChanged={workspace.refreshClientLlm}>
           <ResumeReviewView
             embedded
+            documentId={workspace.pendingExtracted.documentId}
             key={workspace.pendingExtracted.documentId ?? workspace.pendingExtracted.sourceFile + workspace.pendingExtracted.extracted.text}
             demo={workspace.pendingExtracted.demo ?? false}
             sourceFile={workspace.pendingExtracted.sourceFile}

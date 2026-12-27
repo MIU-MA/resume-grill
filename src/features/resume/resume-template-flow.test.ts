@@ -111,3 +111,26 @@ it('空白简历可以连续输入全文，不会输入第一个字后切走编�
   expect(host.querySelector('[aria-label="简历全文"]')).toBe(field)
   expect(field.value).toContain('用户自行编写的经历')
 })
+
+it('从工作台生成的 PDF 沿用所选模板，长段落自动排版，还原原文后不留空修改稿', async () => {
+  const file = new File(['%PDF-composed'], '简历.pdf', { type: 'application/pdf' })
+  await act(async () => root.render(createElement(ResumeReviewView, {
+    documentId: 'resume-document:composed:new', sourceFile: file.name, demo: false, extracted: { text, pageCount: 1, charCount: text.length },
+    analyzing: false, error: null, envConfigured: false, clientConfigured: false,
+    onClientChanged: vi.fn(), onConfirm: vi.fn(), onBack: vi.fn(), onApplications: vi.fn(),
+    onSaveReview: calls.onReview, onSaveRevisionDraft: calls.onDraft, onSaveRevision: calls.onSave,
+    initialPdfTemplate: 'modern', onLoadOriginal: async () => file, onDownloadResume: vi.fn(),
+  })))
+  expect(calls.pdf).toHaveBeenLastCalledWith('modern', file, text)
+  const button = (label: string) => [...host.querySelectorAll('button')].find(item => item.textContent === label)!
+  await act(async () => button('全文重写').click())
+  const field = host.querySelector<HTMLTextAreaElement>('[aria-label="简历全文"]')!
+  for (const value of [text + '\n补充一段新增的项目经历。', text]) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value)
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(calls.onDraft).toHaveBeenLastCalledWith(value === text ? null : expect.objectContaining({ text: value, template: 'modern' }))
+  }
+  expect(button('下载 PDF')).toBeTruthy()
+})

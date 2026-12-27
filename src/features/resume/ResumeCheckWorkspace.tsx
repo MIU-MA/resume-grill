@@ -40,6 +40,7 @@ export function ResumeCheckWorkspace(props: Props) {
       .catch(() => { if (active) setError('简历读取失败，请重新打开或导入。') }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
+  const [createdId, setCreatedId] = useState<string>()
   const remember = (value: ResumeDocument) => {
     if (value.jobContext || value.id.startsWith('resume-document:tailoring-source:')) throw new Error('岗位文档请从对应投递记录打开。')
     setDocuments(current => [value, ...current.filter(item => item.id !== value.id)])
@@ -79,7 +80,7 @@ export function ResumeCheckWorkspace(props: Props) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="独立简历检查">
       <input ref={input} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" aria-label="上传要检查的简历" onChange={event => void upload(event.target.files?.[0])} />
       {loading ? <p role="status" className="p-6 text-body text-text-tertiary">正在读取简历…</p> : document ? <ResumeReviewView
-        key={document.id} embedded documentPicker={picker} initialTab={!document.extracted.text.trim() ? 'raw' : 'diagnosis'}
+        key={document.id} documentId={document.id} embedded documentPicker={picker} initialTab={createdId === document.id || !!document.revisionDraft || !document.extracted.text.trim() ? 'raw' : 'diagnosis'}
         sourceFile={document.sourceFile} demo={document.demo} extracted={document.extracted}
         initialReview={document.review} initialRevisionDraft={document.revisionDraft} initialPdfTemplate={document.pdfTemplate} initialPhoto={document.photo}
         analyzing={busy} error={error || null} autoDiagnose={false}
@@ -104,6 +105,6 @@ export function ResumeCheckWorkspace(props: Props) {
         }}
       /> : <div className="workspace-start m-auto max-w-md px-6 py-12 text-center"><FilePenLine aria-hidden="true" /><h1 className="text-title font-semibold">从一段经历开始写</h1><p className="my-4 text-body leading-relaxed text-text-secondary">还没有简历？先写一段课程项目、社团活动或实习经历。已有文件也可以直接导入，边改边看 PDF。</p><div className="flex justify-center gap-3"><Button disabled={busy} onClick={create}>新建简历</Button><Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>导入简历</Button></div>{error && <p role="alert" className="text-body text-danger">{error}</p>}</div>}
     </div>
-    {creating && <CreateResumeDialog source={document} onClose={() => setCreating(false)} onCreated={async (value, warning) => { await remember(value); setCreating(false); if (warning) setError(warning) }} />}
+    {creating && <CreateResumeDialog source={document} onClose={() => setCreating(false)} onCreated={async (value, warning) => { setCreatedId(value.id); await remember(value); setCreating(false); if (warning) setError(warning) }} />}
   </AppShell>
 }

@@ -86,7 +86,7 @@ export function ResumeDocumentEditor({ baseText, text, artifact, previous, loadi
   return <section className="resume-document-editor flex h-full min-h-0 min-w-0 flex-col border-l border-line bg-surface-soft" aria-label="简历 PDF 编辑与预览">
     <header className="preview-tools">
       <strong><Eye size={15} />简历预览</strong>
-      <span className="preview-tip">{view === 'original' ? '只读' : layout === 'original' ? '点文字修改，保留原排版' : '点段落修改文字'}</span>
+      <span className="preview-tip">{view === 'original' ? '只读' : layout === 'original' ? '点文字修改，保留原排版' : '点文字修改，自动换行'}</span>
       <div className="edit-modes">
       <button type="button" aria-pressed={view === 'draft'} onClick={() => setView('draft')} className={`text-label ${view === 'draft' ? 'font-semibold text-text-primary' : 'text-text-tertiary'}`}>新稿</button>
       {onLoadOriginal && <button type="button" aria-pressed={view === 'original'} onClick={() => { void showOriginal() }} className={`text-label ${view === 'original' ? 'font-semibold text-text-primary' : 'text-text-tertiary'}`}>原文件</button>}

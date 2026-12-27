@@ -31,6 +31,7 @@ type Args = {
   preparationIntent?: JobPreparationIntent
   onSaveReview: (review: ResumeReviewSubmission) => Promise<void>
   initialRevisionDraft?: ResumeRevisionDraft
+  fromTemplate?: boolean
   initialPdfTemplate?: ResumeTemplateId
   initialPhoto?: ResumePhoto
   onSaveRevisionDraft: (draft: ResumeRevisionDraft | null) => Promise<void>
@@ -43,7 +44,7 @@ type Args = {
 /**
  * State and actions for the review page; the view only owns JSX.
  */
-export function useResumeReview({ sourceFile, demo, extracted, analyzing, envConfigured, clientConfigured, onConfirm, initialReview, autoDiagnose, preparationIntent, onSaveReview, initialRevisionDraft, initialPdfTemplate, initialPhoto, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume, initialTab }: Args) {
+export function useResumeReview({ sourceFile, demo, extracted, analyzing, envConfigured, clientConfigured, onConfirm, initialReview, autoDiagnose, preparationIntent, onSaveReview, initialRevisionDraft, fromTemplate, initialPdfTemplate, initialPhoto, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume, initialTab }: Args) {
   const [text] = useState(() => (initialReview?.rawText ?? extracted.text).trim())
   const sections = useMemo(() => parseResumeStructure(text), [text])
   const [candidates, setCandidates] = useState<ReviewCandidate[]>(() => initialReview?.candidateDrafts ?? (initialReview ? initialReview.reviewedCandidates.map((candidate, index) => ({ ...candidate, id: `saved-${index}`, enabled: true })) : createReviewCandidates(extracted.text)))
@@ -72,12 +73,13 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
   const revisionSequence = useRef(0)
   const revisionAction = useRef(false)
   const editingText = revisionDraft?.text ?? text
-  const canUseOriginal = !!onLoadOriginal && /\.pdf$/i.test(sourceFile)
+  const canUseOriginal = !fromTemplate && !!onLoadOriginal && /\.pdf$/i.test(sourceFile)
   const [original, setOriginal] = useState<File | undefined>()
   const [originalError, setOriginalError] = useState('')
   const [originalAttempt, setOriginalAttempt] = useState(0)
-  const template = resumeTemplateId(revisionDraft?.template ?? (canUseOriginal ? 'original' : initialPdfTemplate))
-  const sourcePhotos = useSourceResumePhotos(original, initialPhoto)
+  const baseTemplate = resumeTemplateId(canUseOriginal ? 'original' : initialPdfTemplate)
+  const template = resumeTemplateId(revisionDraft?.template ?? baseTemplate)
+  const sourcePhotos = useSourceResumePhotos(fromTemplate ? undefined : original, initialPhoto)
   const inheritedPhoto = initialPhoto ?? (sourcePhotos.photos.length === 1 ? sourcePhotos.photos[0] : undefined)
   const photo = template === 'original' ? inheritedPhoto : revisionDraft?.photo === undefined ? inheritedPhoto : revisionDraft.photo
   const photoUnresolved = template !== 'original' && (sourcePhotos.loading || ((!initialPhoto && (sourcePhotos.photos.length > 1 || !!sourcePhotos.error)) && revisionDraft?.photo === undefined))
@@ -144,7 +146,7 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
   const updateText = (value: string) => {
     if (analyzing || revisionAction.current || leaving || revisionConflict) return
     diagnosis.cancel()
-    const draft = value === text && revisionDraft?.template === undefined && sameResumePhoto(photo, initialPhoto) ? null : { baseText: text, text: value, template, photo }
+    const draft = value === text && (fromTemplate ? template === baseTemplate : revisionDraft?.template === undefined) && sameResumePhoto(photo, initialPhoto) ? null : { baseText: text, text: value, template, photo }
     setRevisionDraft(draft)
     setRevisionError(null)
     void persistRevisionDraft(draft)
@@ -152,7 +154,9 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
   const changeTemplate = (value: ResumeTemplateId) => {
     if (analyzing || revisionAction.current || leaving || revisionConflict) return
     diagnosis.cancel()
-    const draft = { baseText: text, text: editingText, template: value, photo: value === 'original' ? inheritedPhoto : photo }
+    if (fromTemplate && value === template) return
+    const draft = fromTemplate && editingText === text && value === baseTemplate && sameResumePhoto(photo, initialPhoto)
+      ? null : { baseText: text, text: editingText, template: value, photo: value === 'original' ? inheritedPhoto : photo }
     setRevisionDraft(draft); setRevisionError(null)
     void persistRevisionDraft(draft)
   }
@@ -162,7 +166,7 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
   }
   const changePhoto = (value: ResumePhoto | null) => {
     if (analyzing || revisionAction.current || leaving || revisionConflict) return
-    const draft = { baseText: text, text: editingText, template, photo: value }
+    const draft = fromTemplate && editingText === text && template === baseTemplate && sameResumePhoto(value, initialPhoto) ? null : { baseText: text, text: editingText, template, photo: value }
     setRevisionDraft(draft); setRevisionError(null)
     void persistRevisionDraft(draft)
   }

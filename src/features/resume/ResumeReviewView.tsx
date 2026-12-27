@@ -26,6 +26,7 @@ import type { ResumeTemplateId } from '@/domain/resume-template'
 import { ResumeParagraphEditor } from './ResumeParagraphEditor'
 import { useResumeReview } from './hooks/use-resume-review'
 type ResumeReviewViewProps = {
+  documentId?: string
   sourceFile: string
   demo: boolean
   extracted: ExtractedText
@@ -54,7 +55,10 @@ type ResumeReviewViewProps = {
   initialTab?: 'diagnosis' | 'structure' | 'raw'
 }
 
-export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error, envConfigured, clientConfigured, onConfirm, onBack, onApplications, initialReview, autoDiagnose, onSaveReview, jobContext, preparationIntent, initialRevisionDraft, initialPdfTemplate, initialPhoto, onSaveRevisionDraft, onSaveRevision, onDownloadResume, onLoadOriginal, embedded, documentPicker, initialTab }: ResumeReviewViewProps) {
+export function ResumeReviewView({ documentId, sourceFile, demo, extracted, analyzing, error, envConfigured, clientConfigured, onConfirm, onBack, onApplications, initialReview, autoDiagnose, onSaveReview, jobContext, preparationIntent, initialRevisionDraft, initialPdfTemplate, initialPhoto, onSaveRevisionDraft, onSaveRevision, onDownloadResume, onLoadOriginal, embedded, documentPicker, initialTab }: ResumeReviewViewProps) {
+  const fromTemplate = !!initialPdfTemplate && initialPdfTemplate !== 'original' &&
+    !!documentId && /^resume-document:(composed|revision):/.test(documentId)
+  const openEditor = !autoDiagnose && !jobContext && preparationIntent !== 'interview' && (fromTemplate || !!initialRevisionDraft)
   const {
     text, sections, candidates, tab, setTab, writingMode, setWritingMode,
     editingParagraph, setEditingParagraph, analysisGoal, setAnalysisGoal, jobDescription, setJobDescription,
@@ -72,7 +76,8 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
   } = useResumeReview({
     sourceFile, demo, extracted, analyzing, envConfigured, clientConfigured, onConfirm,
     initialReview, autoDiagnose, preparationIntent, onSaveReview, initialRevisionDraft, initialPdfTemplate,
-    initialPhoto, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume, initialTab,
+    initialPhoto, fromTemplate, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume,
+    initialTab: initialTab ?? (openEditor ? 'raw' : undefined),
   })
   return (
     <section className="resume-workbench flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -83,7 +88,7 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
         <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-text-secondary">{documentPicker ?? <><FileText size={14} className="flex-none max-sm:hidden" /><span className="truncate">{sourceFile}</span></>}</span>
         <span className="flex-none text-meta text-text-tertiary max-md:hidden">{editingText.length} 字 · {pdf.artifact?.pageCount ?? extracted.pageCount} 页</span>
         <div className="flex flex-none items-center gap-1">
-          {onDownloadResume && !revisionDraft && <Button aria-label="下载简历" title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant="primary" disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className="max-sm:hidden">下载简历</span></Button>}
+          {onDownloadResume && !revisionDraft && <Button aria-label={fromTemplate ? '下载 PDF' : '下载简历'} title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant="primary" disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className={fromTemplate ? '' : 'max-sm:hidden'}>{fromTemplate ? '下载 PDF' : '下载简历'}</span></Button>}
           {!embedded && <Button aria-label="邮箱投递" className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionBusy || leaving} onClick={() => { void leaveReview(onApplications) }}><Mail size={15} /><span className="max-sm:hidden">邮箱投递</span></Button>}
           {!embedded && <Button aria-label="模型设置" className="h-8 px-2.5 text-label" variant="ghost" disabled={analyzing || revisionBusy || leaving} onClick={() => openSettings('model')}><Settings size={15} /><span className="max-sm:hidden">模型设置</span></Button>}
           {!embedded && <Button aria-label="返回简历库" className="h-8 px-2.5 text-label" variant="ghost" onClick={() => { void leaveReview(onBack) }} disabled={analyzing || revisionBusy || leaving}><ArrowLeft size={15} /><span className="max-sm:hidden">简历库</span></Button>}
@@ -106,7 +111,7 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
       <ResumeFitPanel text={editingText} jd={jobDescription} disabled={analyzing || revisionBusy || leaving || revisionConflict} onChange={updateText} />
 
         {(tab === 'raw' || revisionDraft) && <div className="resume-edit-layout-row">
-        <ResumeTemplatePicker value={template} canUseOriginal={canUseOriginal} preview={{ text: editingText, sourceFile, photo }} disabled={analyzing || revisionBusy || leaving || revisionConflict} onChange={changeTemplate} />
+        <ResumeTemplatePicker value={template} canUseOriginal={canUseOriginal || template === 'original'} friendlyLabels={fromTemplate} preview={{ text: editingText, sourceFile, photo }} disabled={analyzing || revisionBusy || leaving || revisionConflict} onChange={changeTemplate} />
         {template !== 'original' && <details className="resume-photo-settings" open={photoUnresolved && !sourcePhotos.loading ? true : undefined}>
           <summary>{photo ? '照片 · 已保留' : '照片设置'}</summary>
           <div className="space-y-3"><SourceResumePhotos {...sourcePhotos} chosen={photo} disabled={revisionBusy || analyzing} onChange={changePhoto} /><ResumePhotoPicker photo={photo} disabled={analyzing || revisionBusy || leaving || revisionConflict || sourcePhotos.loading} onChange={changePhoto} onReadingChange={setPhotoReading} />{photoUnresolved && !sourcePhotos.loading && <button type="button" className="underline" onClick={() => changePhoto(null)}>确认不放照片</button>}</div>
@@ -184,11 +189,15 @@ export function ResumeReviewView({ sourceFile, demo, extracted, analyzing, error
       {error && <p role="alert" className="m-0 flex-none border-t border-line px-6 py-2 text-body text-danger">{error}</p>}
       {!revisionDraft && revisionError && <p role="alert" className="m-0 flex-none border-t border-line px-6 py-2 text-body text-danger">{revisionError}</p>}
       {!revisionDraft && draftSaveState === 'error' && <div role="alert" className="flex flex-none items-center gap-3 border-t border-line px-6 py-2 text-body text-danger"><span>已恢复原文，但旧暂存稿未能清除。</span><button type="button" disabled={revisionBusy || leaving || analyzing} className="underline underline-offset-4" onClick={() => { void discardRevision() }}>重试清除</button></div>}
+      {revisionDraft && pdf.error && template === 'original' && !!editingText.trim() && !revisionConflict && <div className="reflow-notice" role="alert">
+        <span>无法按原排版生成新稿。可试用自动排版，保留原文件。</span>
+        <button type="button" disabled={revisionBusy || analyzing || leaving} onClick={() => { changeTemplate(fromTemplate ? initialPdfTemplate : 'classic'); setMobileDocument(true) }}>自动排版</button>
+      </div>}
       {revisionDraft && <ResumeRevisionToolbar text={revisionDraft.text} conflict={revisionConflict} saving={revisionBusy || leaving || analyzing || photoReading} draftStatus={draftSaveState} pdfReady={!!pdf.artifact && !photoUnresolved} error={revisionError} onPreview={() => setPreviewOpen(true)} onSave={() => { void saveRevision() }} onDiscard={() => { void discardRevision() }} />}
       {!revisionDraft && <footer className="editor-status flex min-h-12 flex-none flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-soft px-4 py-2.5 sm:px-6">
         <span className="flex flex-wrap gap-x-3 text-meta text-text-secondary" role="status">
           <span className={saveState === 'error' ? 'text-danger' : ''}>{saveState === 'saving' ? '正在保存到本地…' : saveState === 'saved' ? '已保存到此浏览器' : '本地保存失败，请导出检查结果备份。'}</span>
-          {revisionPending ? '保存新稿后可以重新检查或练习。' : tab === 'raw' ? '修改会自动暂存，保存新稿时保留原文件。' : selectedCandidates.length > 0 ? `已选 ${selectedCandidates.length} 条练习内容` : tab === 'structure' ? '勾选经历，或在本节原文中点「加入练习」。' : '从简历中选一段经历，开始模拟面试。'}
+          {revisionPending ? '保存新稿后可以重新检查或练习。' : tab === 'raw' ? fromTemplate ? '已存入简历库，修改后会另存一份。' : '修改会自动暂存，保存新稿时保留原文件。' : selectedCandidates.length > 0 ? `已选 ${selectedCandidates.length} 条练习内容` : tab === 'structure' ? '勾选经历，或在本节原文中点「加入练习」。' : '从简历中选一段经历，开始模拟面试。'}
         </span>
         {tab !== 'raw' && !selectedCandidates.length && tab === 'diagnosis' && <Button variant="secondary" className="h-8 px-3 text-label" onClick={() => setTab('structure')}>选择练习内容<ArrowRight size={14} /></Button>}
         {tab !== 'raw' && (tab === 'structure' || selectedCandidates.length > 0) && <div className="flex items-center gap-2">

@@ -1,4 +1,6 @@
 /* Document, writing surface and printable canvas */
+.reflow-notice { display: flex; align-items: center; gap: 14px; flex: none; padding: 10px 16px; background: var(--color-warning-soft); color: var(--color-warning); font-size: var(--text-label); }
+.reflow-notice button { margin-left: auto; flex: none; text-decoration: underline; text-underline-offset: 3px; }
 .resume-workbench .document-bar { gap: 14px; background: var(--color-surface); }
 .document-bar > strong { font-size: var(--text-section); }
 .document-bar select { background-color: var(--color-surface-soft); border-color: transparent; }
@@ -80,6 +82,10 @@
   .draft-actions, .editor-status { padding: 8px 12px; }
 }
 @media (max-width: 639px) {
+  .writing-pane .tailoring-line-editor .tailoring-line-note { padding: 10px 12px; }
+  .writing-pane .tailoring-line-editor section { padding: 14px 6px; }
+  .writing-pane textarea { font-size: var(--text-section); }
+  .document-bar > span > select { max-width: 100%; }
   .document-nav [role=tablist] { height: 42px; }
   .document-nav [role=tab] { font-size: var(--text-label); padding-inline: 6px; }
   .document-nav > button { padding-inline: 0; }

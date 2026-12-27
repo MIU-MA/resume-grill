@@ -2,7 +2,8 @@
 
 import { useSettingsDialog } from '@/features/settings/hooks/use-settings-dialog'
 
-import { useRef, useState } from 'react'
+import { readCompositionDraft } from './lib/composition-draft'
+import { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { DEFAULT_RESUME_TEMPLATE, type ResumeTemplateId } from '@/domain/resume-template'
 import { TemplateShelf } from './TemplateShelf'
@@ -68,6 +69,10 @@ type ResumeImportViewProps = {
 
 export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtracted, envConfigured, clientConfigured, onClientChanged, savedRecords, savedDocuments, onOpenDocument, onCreated, onDeleteDocument, loadingRecords, onOpenSaved, onDeleteSaved }: ResumeImportViewProps) {
   const [template, setTemplate] = useState<ResumeTemplateId | null>(null)
+  const [unfinished, setUnfinished] = useState<ResumeTemplateId | null>(null)
+  useEffect(() => {
+    if (!template) setUnfinished(readCompositionDraft()?.template ?? null)
+  }, [template])
   const [pasting, setPasting] = useState(false)
   const paste = useRef('')
   const [fileName, setFileName] = useState<string | null>(null)
@@ -116,8 +121,8 @@ export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtra
     catch { setParseError('示例打开失败，请重试。') }
     finally { setParsing(false) }
   }
-  const start = <Button size="large" disabled={busy} onClick={() => setTemplate(DEFAULT_RESUME_TEMPLATE)}>
-    {hasFiles ? <Plus size={16} /> : <PenLine size={16} />}新建简历
+  const start = <Button size="large" disabled={busy} onClick={() => setTemplate(unfinished ?? DEFAULT_RESUME_TEMPLATE)}>
+    {hasFiles ? <Plus size={16} /> : <PenLine size={16} />}{unfinished ? '继续填写' : '新建简历'}
   </Button>
   const demo = <button type="button" className="library-demo" onClick={showSample} disabled={busy}>
     <FileText size={16} />试用示例简历
@@ -151,8 +156,8 @@ export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtra
             </section>
           : <section className="library-start">
               <div>
-                <h2>写下你的第一份简历</h2>
-                <p>没有实习经历？从一门课、一个项目或一次社团活动写起，选好模板就能导出 PDF。</p>
+                <h2>{unfinished ? '你的简历还没写完' : '写下你的第一份简历'}</h2>
+                <p>{unfinished ? '草稿暂存在当前标签页。继续填写并生成简历后，就能下载 PDF。' : '没有实习经历？从一门课、一个项目或一次社团活动写起，选好模板就能导出 PDF。'}</p>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3">{start}{demo}</div>
               </div>
               <img src="/resume-desk.svg" alt="" width={408} height={240} />
@@ -190,7 +195,7 @@ export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtra
         <p className="mt-6 text-label text-text-tertiary sm:hidden">简历保存在当前浏览器，换设备前请下载备份。</p>
       </div>
       {template && <CreateResumeDialog initialTemplate={template} onClose={() => setTemplate(null)}
-        onCreated={async (document, warning) => { await onCreated(document, warning); setTemplate(null) }} />}
+        onCreated={async (document, warning) => { await onCreated(document, warning); setUnfinished(null); setTemplate(null) }} />}
     </AppShell>
   )
 }

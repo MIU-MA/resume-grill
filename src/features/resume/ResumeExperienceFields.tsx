@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { EXPERIENCE_KINDS, type WebsiteExperience } from '@/domain/website-experience'
 import { Button } from '@/components/ui/Button'
 
@@ -12,7 +12,19 @@ function ExperienceDetails({ initiallyOpen, children }: { initiallyOpen: boolean
 /** The same fields are used when composing a resume and reviewing website autofill. */
 export function ResumeExperienceFields({ items, disabled, onChange, onCopyMessage, composing }: { composing?: boolean; items: WebsiteExperience[]; disabled?: boolean; onChange: (items: WebsiteExperience[]) => void; onCopyMessage?: (message: string) => void }) {
   const change = (id: string, patch: Partial<WebsiteExperience>) => onChange(items.map(item => item.id === id ? { ...item, ...patch } : item))
-  const add = (kind: WebsiteExperience['kind']) => onChange([...items, { id: crypto.randomUUID(), kind, organization: '', title: '', start: '', end: '', description: '' }])
+  const end = useRef<HTMLDivElement>(null)
+  const adding = useRef(false)
+  const add = (kind: WebsiteExperience['kind']) => {
+    adding.current = !!composing
+    onChange([...items, { id: crypto.randomUUID(), kind, organization: '', title: '', start: '', end: '', description: '' }])
+  }
+  useLayoutEffect(() => {
+    if (!adding.current) return
+    adding.current = false
+    const field = end.current?.previousElementSibling?.querySelector('input')
+    field?.focus({ preventScroll: true })
+    field?.scrollIntoView?.({ block: 'center' })
+  }, [items])
   const labels = {
     education: { organization: '学校', title: '专业与学历', hint: '可以写主修课程、毕业设计或获得的奖学金。' },
     project: { organization: '项目或活动名称', title: '你的角色', hint: '例如，负责社团招新，设计报名表、安排面试并整理反馈。请换成自己的经历。' },
@@ -28,7 +40,7 @@ export function ResumeExperienceFields({ items, disabled, onChange, onCopyMessag
       </div>
       <div className="mt-3 flex gap-3">{onCopyMessage && <Button variant="ghost" disabled={disabled} onClick={() => { void navigator.clipboard.writeText([item.organization, item.title, `${item.start} — ${item.end}`, item.description].filter(Boolean).join('\n')).then(() => onCopyMessage('已复制这段经历'), () => onCopyMessage('复制失败，请在上方选中文本复制')) }}>复制这段</Button>}<Button variant="ghost" disabled={disabled} onClick={() => onChange(items.filter(value => value.id !== item.id))}>移除</Button></div>
     </ExperienceDetails>)}
-    {composing ? <div className="mt-3 flex flex-wrap gap-2">
+    {composing ? <div ref={end} className="mt-3 flex flex-wrap gap-2">
       {(['education', 'project', 'work'] as const).map(kind => <Button key={kind} variant="secondary" className="px-3" disabled={disabled || items.length >= 30} onClick={() => add(kind)}>
         + {kind === 'project' ? '项目 / 活动' : EXPERIENCE_KINDS[kind]}
       </Button>)}

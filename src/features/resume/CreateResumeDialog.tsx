@@ -1,10 +1,11 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useConfirmation } from '@/hooks/use-confirmation'
 import { useResumePdf } from './hooks/use-resume-pdf'
 import { PdfPages } from './PdfPages'
-import { profileSchema } from '@/domain/website-automation'
+import { readCompositionDraft, saveCompositionDraft } from './lib/composition-draft'
+import { profileSchema, type ProfileKey } from '@/domain/website-automation'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { ResumeProfileFields } from './ResumeProfileFields'
@@ -26,45 +27,88 @@ const fields = [
 ] as const
 
 export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate }: { initialTemplate?: ResumeTemplateId; source?: ResumeDocument | null; onClose: () => void; onCreated: (document: ResumeDocument, warning?: string) => Promise<void> }) {
-  const [value, setValue] = useState<ResumeComposition | null>(null)
-  const [photo, setPhoto] = useState<ResumePhoto | null | undefined>(source?.photo)
-  const [template, setTemplate] = useState<ResumeTemplateId>(source?.pdfTemplate && source.pdfTemplate !== 'original' ? source.pdfTemplate : initialTemplate ?? DEFAULT_RESUME_TEMPLATE)
+  const [restored] = useState(() => source ? null : readCompositionDraft())
+  const [previewing, setPreviewing] = useState(false)
+  const [draftFailed, setDraftFailed] = useState(false)
+  const [invalid, setInvalid] = useState<ProfileKey[]>([])
+  const fieldsRef = useRef<HTMLDivElement>(null)
+  const [value, setValue] = useState<ResumeComposition | null>(restored?.value ?? null)
+  const [photo, setPhoto] = useState<ResumePhoto | null | undefined>(restored?.photo ?? source?.photo)
+  const [template, setTemplate] = useState<ResumeTemplateId>(source?.pdfTemplate && source.pdfTemplate !== 'original' ? source.pdfTemplate : initialTemplate ?? restored?.template ?? DEFAULT_RESUME_TEMPLATE)
   const confirmation = useConfirmation()
-  const [dirty, setDirty] = useState(false)
+  const [dirty, setDirty] = useState(!!restored)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [photoReading, setPhotoReading] = useState(false)
   const sourcePhotos = useSourceResumePhotos(source?.originalFile, source?.photo)
   const selectedPhoto = photo === undefined && sourcePhotos.photos.length === 1 ? sourcePhotos.photos[0] : photo
   const needsPhotoChoice = sourcePhotos.loading || ((sourcePhotos.photos.length > 1 || !!sourcePhotos.error) && photo === undefined)
   const raw = source?.review?.rawText ?? source?.extracted.text ?? ''
-  let previewText = ''
-  try { if (value) previewText = composeResumeText(value) } catch { /* Incomplete fields can still browse sample layouts. */ }
+  let previewText = '', previewIssue = ''
+  try { if (value) previewText = composeResumeText(value) } catch (cause) {
+    const result = profileSchema.safeParse(value?.profile)
+    if (!result.success) previewIssue = result.error.issues[0].message
+    else if (cause instanceof Error && cause.message.includes('20000')) previewIssue = cause.message
+  }
   const pdf = useResumePdf(previewText, '新建简历.pdf', !!previewText && !needsPhotoChoice && !photoReading, template, undefined, previewText, selectedPhoto)
   const preview = pdf.artifact ?? (pdf.loading ? pdf.previous : null)
   useEffect(() => {
+    if (restored) return
     let active = true
     void loadResumeComposition(raw).then(data => { if (active) setValue(data) }).catch(() => { if (active) { setError('已有资料未能读取，可以手动补充。'); setValue({ profile: {}, experiences: [], summary: '', skills: '', extra: '' }) } })
     return () => { active = false }
-  }, [raw])
+  }, [raw, restored])
+  useEffect(() => {
+    if (!source && dirty && value) setDraftFailed(!saveCompositionDraft({ value, template, photo }))
+  }, [dirty, source, value, template, photo])
+  useEffect(() => {
+    if (!invalid.length) return
+    const field = fieldsRef.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+    if (!field) return
+    const details = field.closest('details')
+    if (details) details.open = true
+    field.focus({ preventScroll: true })
+    field.scrollIntoView?.({ block: 'center' })
+  }, [invalid])
   const close = async () => {
     if (busy || photoReading) return
-    if (dirty && !await confirmation.confirm({ title: '放弃这次填写？', message: '还没有生成简历，关闭后本次填写的内容会丢失。', confirmLabel: '放弃填写' })) return
+    if (dirty && !await confirmation.confirm({ title: '放弃这次填写？', message: '放弃后将清除这次填写的内容。', confirmLabel: '放弃填写' })) return
+    if (!source) saveCompositionDraft(null)
     onClose()
   }
   const update = (patch: Partial<ResumeComposition>) => {
     if (value) setValue({ ...value, ...patch })
     setDirty(true)
+    if (invalid.length && patch.profile) {
+      const check = profileSchema.safeParse(patch.profile)
+      if (!check.success) {
+        setError(check.error.issues[0].message)
+        return
+      }
+      setInvalid([])
+    }
     setError('')
   }
   const choosePhoto = (next: ResumePhoto | null) => { setDirty(true); setPhoto(next) }
   const submit = async () => {
     if (!value || busy || photoReading || needsPhotoChoice) return
     const check = profileSchema.safeParse(value.profile)
-    if (!check.success) { setError(check.error.issues[0].message); return }
+    if (!check.success) {
+      setPreviewing(false)
+      setInvalid(check.error.issues.map(issue => issue.path[0] as ProfileKey))
+      setError(check.error.issues[0].message)
+      return
+    }
+    if (!previewText) {
+      setPreviewing(false)
+      setError(previewIssue || '请至少补充一段经历、技能或简介。')
+      fieldsRef.current?.querySelector<HTMLElement>('section:nth-child(2)')?.scrollIntoView?.({ block: 'start' })
+      return
+    }
     setBusy(true)
     setError('')
     try {
       const { document, reuseWarning } = await createComposedResume(value, template, selectedPhoto)
+      if (!source) saveCompositionDraft(null)
       setDirty(false)
       await onCreated(document, reuseWarning)
     } catch (cause) { setError(cause instanceof Error ? cause.message : '简历未能生成，请重试。') }
@@ -73,23 +117,27 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
   return <Dialog open onClose={close} label="新建简历" panelClassName="resume-builder">
     <header>
       <div><h2 className="text-section font-semibold">新建简历</h2>
-        <p className="mt-1 text-label text-text-secondary">{source ? '已带入现有资料，生成后会另存一份简历。' : '至少写一段经历、简介或技能。空白栏目不会出现在 PDF 里。'}</p>
+        <p className="mt-1 text-label text-text-secondary">{source ? '已带入现有资料，生成后会另存一份简历。' : restored ? '已恢复上次填写的草稿，可以继续编辑。' : '至少写一段经历、简介或技能，其他栏目可留空。'}</p>
       </div>
       <button type="button" aria-label="关闭新建简历" disabled={busy || photoReading} onClick={close}><X size={19} /></button>
     </header>
     {!value ? <p role="status" className="p-6">正在读取已有资料…</p> :
       <form noValidate onSubmit={event => { event.preventDefault(); void submit() }}>
-        <div className="builder-body">
-          <div className="builder-fields">
+        <div className="builder-switch" role="group" aria-label="新建简历视图">
+          <button type="button" aria-pressed={!previewing} onClick={() => setPreviewing(false)}>填写内容</button>
+          <button type="button" aria-pressed={previewing} onClick={() => setPreviewing(true)}>排版与预览</button>
+        </div>
+        <div className="builder-body" data-preview={previewing}>
+          <div ref={fieldsRef} className="builder-fields">
             <section>
               <h3>基本信息</h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                <ResumeProfileFields keys={['name', 'city', 'phone', 'email']} profile={value.profile} disabled={busy} onChange={profile => update({ profile })} />
+                <ResumeProfileFields keys={['name', 'city', 'phone', 'email']} profile={value.profile} invalidKeys={invalid} describedBy={invalid.length ? 'builder-error' : undefined} disabled={busy} onChange={profile => update({ profile })} />
               </div>
               <details className="mt-3" open={!!(source || selectedPhoto || needsPhotoChoice || value.profile.github || value.profile.portfolio) || undefined}>
                 <summary className="cursor-pointer text-label text-text-secondary">照片和个人链接（选填）</summary>
                 <div className="my-3 grid gap-3 sm:grid-cols-2">
-                  <ResumeProfileFields keys={['github', 'portfolio']} profile={value.profile} disabled={busy} onChange={profile => update({ profile })} />
+                  <ResumeProfileFields keys={['github', 'portfolio']} profile={value.profile} invalidKeys={invalid} describedBy={invalid.length ? 'builder-error' : undefined} disabled={busy} onChange={profile => update({ profile })} />
                 </div>
                 <SourceResumePhotos {...sourcePhotos} chosen={selectedPhoto} disabled={busy} onChange={choosePhoto} />
                 <ResumePhotoPicker photo={selectedPhoto} disabled={busy} onChange={choosePhoto} onReadingChange={setPhotoReading} />
@@ -110,18 +158,22 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
             </section>
           </div>
           <aside className="builder-preview" aria-label="排版与预览">
-            <ResumeTemplatePicker composing value={template} disabled={busy} onChange={setTemplate} preview={{ text: previewText, sourceFile: '新建简历.pdf', photo: selectedPhoto }} />
+            <ResumeTemplatePicker composing value={template} disabled={busy} onChange={next => { setTemplate(next); setDirty(true) }} preview={{ text: previewText, sourceFile: '新建简历.pdf', photo: selectedPhoto }} />
             <div className="builder-paper">
-              <p className="flex-none text-label text-text-secondary">{!previewText ? '模板示例 · 填写内容后显示你的简历' : pdf.loading ? '正在更新预览…' : '简历预览'}</p>
-              {!previewText ? <img src={`/resume-templates/${template}.preview.webp`} alt="所选模板示例" /> :
+              <p className="flex-none text-label text-text-secondary">{previewIssue || (!previewText ? '模板示例 · 添加经历、简介或技能后预览正文' : pdf.loading ? '正在更新预览…' : '简历预览')}</p>
+              {previewIssue ? <p className="text-body text-text-secondary">修改后将自动更新预览。</p> : !previewText ? <img src={`/resume-templates/${template}.preview.webp`} alt="所选模板示例" /> :
                 pdf.error ? <p role="alert" className="text-body text-danger">{pdf.error} <button type="button" onClick={pdf.retry} className="underline">重试</button></p> :
                 preview ? <PdfPages file={preview.file} /> : needsPhotoChoice ? <p>请先选择照片。</p> : null}
             </div>
           </aside>
         </div>
         <footer>
-          <div className="text-label text-text-secondary">{error ? <span role="alert" className="text-danger">{error}</span> : '生成后保存在本机，可下载 PDF。填写的基本信息和经历可用于官网投递。'}</div>
-          <div className="ml-auto flex shrink-0 gap-3 whitespace-nowrap">
+          <div className="text-label text-text-secondary">{error ? <span id="builder-error" role="alert" className="text-danger">{error}</span> : draftFailed ? '暂存失败，请勿刷新。生成后请下载备份。' : busy ? '正在生成 PDF 并打开编辑器…' : <>
+            <span>{!source && dirty ? '草稿已暂存在此标签页。' : '生成后可继续编辑、下载 PDF。'}</span>
+            <span className="max-sm:hidden">基本信息和经历可用于官网投递。</span>
+          </>}</div>
+          <div className="ml-auto flex flex-wrap justify-end gap-3 whitespace-nowrap">
+            {!source && dirty && !draftFailed && <Button variant="ghost" disabled={busy || photoReading} onClick={onClose}>稍后继续</Button>}
             <Button variant="ghost" disabled={busy || photoReading} onClick={close}>取消</Button>
             <Button type="submit" disabled={photoReading || needsPhotoChoice} loading={busy}>生成简历</Button>
           </div>
