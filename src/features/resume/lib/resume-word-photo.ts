@@ -2,6 +2,8 @@ import type { ResumePhoto } from '@/domain/resume-photo'
 
 type WordPhoto = {
   position: ResumePhoto['position']
+  width: number
+  height: number
   xml: string
   bytes: Uint8Array
   extension: 'png' | 'jpeg'
@@ -78,5 +80,5 @@ export async function wordPhoto(photo: ResumePhoto): Promise<WordPhoto> {
     '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ' + extent + '/></a:xfrm>' +
     '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
     '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
-  return { position: photo.position, xml, bytes, extension }
+  return { position: photo.position, xml, bytes, extension, width: width * scale / 12_700, height: height * scale / 12_700 }
 }

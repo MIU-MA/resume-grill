@@ -1,4 +1,4 @@
-import { rgb, pushGraphicsState, popGraphicsState, setTextRenderingMode, setLineWidth, type PDFDocument, type PDFPage, type PDFFont } from 'pdf-lib'
+import { rgb, pushGraphicsState, popGraphicsState, setTextRenderingMode, setStrokingColor, setLineWidth, type PDFDocument, type PDFPage, type PDFFont } from 'pdf-lib'
 import type { ResumeTemplateId } from '@/domain/resume-template'
 import type { RESUME_PAGE, ResumePdfArtifact, PdfTextBlock } from './resume-pdf'
 import type { PdfPhotoBox } from './resume-photo'
@@ -91,7 +91,7 @@ export function renderStandardResume(document: PDFDocument, font: PDFFont, sourc
       }
       // A light outline adds heading weight using the embedded CJK font. It
       // keeps one text operation per line, preserving extraction and selection.
-      if (bold && !fit.measureOnly) page.pushOperators(pushGraphicsState(), setTextRenderingMode(2), setLineWidth(heading || paragraph.kind === 'name' ? 0.18 : 0.10))
+      if (bold && !fit.measureOnly) page.pushOperators(pushGraphicsState(), setTextRenderingMode(2), setStrokingColor(color), setLineWidth(heading || paragraph.kind === 'name' ? 0.18 : 0.10))
       const x = centered ? left + (availableWidth - line.width) / 2 : left
       if (!fit.measureOnly) page.drawText(line.value, { x, y: height - top - size, size, font, color })
       if (bold && !fit.measureOnly) page.pushOperators(popGraphicsState())

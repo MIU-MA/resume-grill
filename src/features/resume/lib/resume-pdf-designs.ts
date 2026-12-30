@@ -1,9 +1,9 @@
-import { rgb, pushGraphicsState, popGraphicsState, setTextRenderingMode, setLineWidth, type PDFDocument, type PDFPage, type PDFFont, type RGB } from 'pdf-lib'
+import { rgb, pushGraphicsState, popGraphicsState, setTextRenderingMode, setStrokingColor, setLineWidth, type PDFDocument, type PDFPage, type PDFFont, type RGB } from 'pdf-lib'
 import type { PdfPhotoBox } from './resume-photo'
 import type { ResumeTemplateId } from '@/domain/resume-template'
 import type { RESUME_PAGE, ResumePdfArtifact } from './resume-pdf'
 import type { resumePdfSource } from './resume-pdf-offsets'
-import { resumeEntries, resumeEntryColumns, resumeLayoutParagraphs, type ResumeEntry, type ResumeLayoutParagraph } from './resume-pdf-entries'
+import { resumeEntries, resumeEntryCells, resumeLayoutParagraphs, type ResumeEntry, type ResumeLayoutParagraph } from './resume-pdf-entries'
 import { resumePdfTypography, wrapPdfText, type ResumePdfFit } from './resume-pdf-fit'
 
 type DesignId = Extract<ResumeTemplateId, 'meowth' | 'brilliant' | 'persian' | 'typst'>
@@ -51,7 +51,7 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
   const wrap = (text: string, size: number, width: number) => wrapPdfText(text, font, size, width)
   function drawLine(text: string, x: number, y: number, size: number, color: RGB, bold: boolean) {
     if (fit.measureOnly) return
-    if (bold) page.pushOperators(pushGraphicsState(), setTextRenderingMode(2), setLineWidth(size > 20 ? .2 : .12))
+    if (bold) page.pushOperators(pushGraphicsState(), setTextRenderingMode(2), setStrokingColor(color), setLineWidth(size > 20 ? .2 : .12))
     page.drawText(text, { x, y: height - y - size, font, size, color })
     if (bold) page.pushOperators(popGraphicsState())
   }
@@ -77,15 +77,13 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
     }
     blocks.push({ ...source.range(blockStart, paragraph.end), top: blockTop, height: top - blockTop, kind: paragraph.kind, fontSize: size, left: blockX, width: blockWidth })
   }
-  function layoutEntry(entry: ResumeEntry) {
+  function layoutEntry(entry: ResumeEntry, index: number) {
     const dateWidth = (template === 'typst' ? 116 : 132) * typography.fontScale
     const gap = typography.space(14)
     const entryTopPadding = typography.space(2)
     const textLeft = template === 'typst' && entry.date ? margin + dateWidth + gap : margin
     const textWidth = entry.date ? contentWidth - dateWidth - gap : contentWidth
-    const parts = template === 'meowth' ? resumeEntryColumns(entry.title) : [entry.title]
-    // Avoid narrow columns that could make a single title taller than a page.
-    const columns = (textWidth - gap * (parts.length - 1)) / parts.length >= design.body * 6 ? parts : [entry.title]
+    const columns = resumeEntryCells(entry, template === 'meowth', textWidth, gap, design.body)
     const cells: Array<{ paragraph: ResumeLayoutParagraph; x: number; width: number; size: number; leading: number; color: RGB; bold: boolean; row: number; align: 'left' | 'right' }> = columns.map((part, partIndex) => {
       const cellWidth = columns.length > 1 ? (textWidth - gap * (columns.length - 1)) / columns.length : textWidth
       return { paragraph: part, x: textLeft + partIndex * (cellWidth + gap), width: cellWidth, size: typography.size(base.body + .5), leading: typography.leading(base.body + .5, base.leading + 1), color: INK, bold: partIndex === 0, row: 0, align: 'left' as const }
@@ -96,7 +94,16 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
     const dateSize = typography.size(9.2)
     const dateHeight = entry.date ? wrap(entry.date.text, dateSize, dateWidth).length * design.leading : 0
     const rowHeight = Math.max(firstRowHeight + roleHeight, dateHeight)
-    return { cells, entryTopPadding, rowHeight, firstRowHeight, dateWidth, dateSize }
+    // Reserve the same first lines that drawBlock will keep together.
+    // Otherwise a wrapping description can leave its title alone at the foot.
+    const end = Math.max(entry.title.end, entry.date?.end ?? 0, entry.role?.end ?? 0)
+    let following = index + 1
+    while (paragraphs[following]?.end <= end) following++
+    const description = paragraphs[following]
+    const lines = description?.kind === 'body' && !entries.has(following)
+      ? Math.min(2, wrap(description.text, design.body, contentWidth).length) : 0
+    const reserve = entryTopPadding + rowHeight + (lines ? typography.space(5) + lines * design.leading : 0)
+    return { cells, entryTopPadding, rowHeight, firstRowHeight, dateWidth, dateSize, following, reserve }
   }
 
   function section(paragraph: ResumeLayoutParagraph, index: number) {
@@ -107,9 +114,10 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
     let following = index + 1
     while (paragraphs[following]?.kind === 'blank') following++
     const next = entries.get(following)
-    const nextHeight = next ? layoutEntry(next).rowHeight : design.leading
+    const nextHeight = next ? layoutEntry(next, following).reserve : 2 * design.leading
     const gap = hadSection ? design.sectionGap : typography.space(template === 'persian' ? 17 : 21)
-    ensureSpace(gap + titleLines * leading + nextHeight + design.leading + typography.space(16 + (following - index - 1) * 4))
+    const after = typography.space(template === 'persian' ? 8 : 6)
+    ensureSpace(gap + titleLines * leading + after + typography.space((following - index - 1) * 4) + nextHeight)
     if (!fit.measureOnly && inHeader && template === 'persian' && top > margin) {
       page.drawLine({ start: { x: margin, y: height - top - 4 }, end: { x: width - margin, y: height - top - 4 }, thickness: 1.1, color: INK })
     }
@@ -123,7 +131,7 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
       const lineStart = margin + labelWidth + 12
       if (lineStart < width - margin) page.drawLine({ start: { x: lineStart, y: height - sectionTop - 11 }, end: { x: width - margin, y: height - sectionTop - 11 }, thickness: template === 'typst' ? .8 : .5, color: design.accent })
     }
-    top += typography.space(template === 'persian' ? 8 : 6)
+    top += after
     inHeader = false
     hadSection = true
   }
@@ -141,8 +149,8 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
     }
     const entry = entries.get(index)
     if (entry) {
-      const { cells, entryTopPadding, rowHeight, firstRowHeight, dateWidth, dateSize } = layoutEntry(entry)
-      ensureSpace(entryTopPadding + rowHeight + design.leading + typography.space(4))
+      const { cells, entryTopPadding, rowHeight, firstRowHeight, dateWidth, dateSize, following, reserve } = layoutEntry(entry, index)
+      ensureSpace(reserve)
       top += entryTopPadding
       const rowTop = top
       const positioned = cells.map(cell => ({ ...cell, top: rowTop + (cell.row === 1 ? firstRowHeight : 0) }))
@@ -154,8 +162,7 @@ export function renderDesignedResume(document: PDFDocument, font: PDFFont, sourc
         drawBlock(cell.paragraph, cell.x, cell.width, cell.size, cell.leading, cell.color, cell.bold, cell.align)
       }
       top = rowTop + rowHeight + typography.space(5)
-      index += [entry.title, entry.date, entry.role].filter((part): part is ResumeLayoutParagraph => !!part)
-        .filter(part => part.end > paragraph.end).length
+      index = following - 1
       continue
     }
     const name = paragraph.kind === 'name'

@@ -52,7 +52,7 @@ export async function exportResumeWord(options: WordOptions): Promise<File> {
   const namespaces = 'xmlns:w="' + w + '" xmlns:r="' + rel + '" xmlns:a="' + drawing + 'main" xmlns:wp="' + drawing + 'wordprocessingDrawing" xmlns:pic="' + drawing + 'picture"'
   zip.file('word/document.xml', xml + '<w:document ' + namespaces + '><w:body>' + body + section + '</w:body></w:document>')
   zip.file('word/styles.xml', styles)
-  zip.file('word/settings.xml', xml + '<w:settings xmlns:w="' + w + '"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>')
+  zip.file('word/settings.xml', xml + '<w:settings xmlns:w="' + w + '"><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>')
   zip.file('_rels/.rels', relationships(reference('rId1', 'officeDocument', 'word/document.xml')))
   let refs = reference('rIdStyles','styles','styles.xml') + reference('rIdSettings','settings','settings.xml')
   if (picture) {

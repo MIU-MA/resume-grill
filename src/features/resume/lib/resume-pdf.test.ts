@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import fontkit from '@pdf-lib/fontkit'
 import { createResumePdf, RESUME_PAGE } from './resume-pdf'
 import { resumePdfSource } from './resume-pdf-offsets'
+import { resumeEntries, resumeEntryCells, resumeLayoutParagraphs } from './resume-pdf-entries'
 import { DEFAULT_RESUME_STYLE, normalizeResumeStyle, sameResumeStyle } from '@/domain/resume-style'
 import { RESUME_TEMPLATES } from '@/domain/resume-template'
 
@@ -26,6 +27,20 @@ async function inspect(file: File) {
 }
 
 describe('可投递 PDF', () => {
+  it('仅隐藏实际分栏的分隔符，窄栏回退和编辑范围保留原文', () => {
+    const text = '教育经历\n清源大学 ｜ 传播学 · 本科 | 2017.09 - 2021.06'
+    const entry = resumeEntries(resumeLayoutParagraphs(text)).get(1)!
+    const wide = resumeEntryCells(entry, true, 360, 14, 10.5)
+    expect(wide.map(cell => cell.text)).toEqual(['清源大学', '传播学', '本科'])
+    expect(wide.map(cell => text.slice(cell.start, cell.end))).toEqual(['清源大学 ｜ ', '传播学 · ', '本科 | '])
+    const narrow = resumeEntryCells(entry, true, 175, 14, 10.5)
+    expect(narrow.map(cell => cell.text)).toEqual(['清源大学 ｜ 传播学 · 本科'])
+    expect(narrow[0].start).toBe(entry.title.start)
+    expect(narrow[0].end).toBe(entry.date!.start)
+    expect(resumeEntryCells(entry, false, 360, 14, 10.5)).toEqual(narrow)
+    expect(entry.title.text).toBe('清源大学 ｜ 传播学 · 本科 | ')
+  })
+
   it.each(RESUME_TEMPLATES)('$name：实际渲染时每个中文、英文字母和数字都有可见字形', async template => {
     expect(
       typeof ArrayBuffer.prototype.transferToFixedLength,
@@ -111,10 +126,15 @@ describe('可投递 PDF', () => {
   it.each(RESUME_TEMPLATES.filter(template => ['meowth', 'brilliant', 'persian', 'typst'].includes(template.id)))('$name：经历日期对齐，分栏、独立职位和未知正文均不丢失', async template => {
     const text = '林沐\n工作经历\n星河科技 | 前端开发工程师 | 2024.07 — 至今\n- 负责订单页面与接口联调。\n\n2023.07 — 2023.12\n远山软件\n- 参与运营后台开发。\n\n示例公司\n前端开发实习生\n2022.07 — 2022.12\n- 完成页面测试。\n\n其他信息\n个人主页：https://example.com/a-long-path\n尚未分类的内容保持原样。'
     const pdf = await createResumePdf(text, '简历.pdf', font, template.id)
-    expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
+    const expected = text.replace('星河科技 | 前端开发工程师 | 2024.07', template.id === 'meowth'
+      ? '星河科技 前端开发工程师 2024.07' : '星河科技 | 前端开发工程师 2024.07')
+    expect(compact((await inspect(pdf.file)).text)).toBe(compact(expected))
     const blocks = pdf.pages.flatMap(page => page.blocks)
+    expect(blocks.map(block => text.slice(block.start, block.end)).join('')).toBe(text.replaceAll('\n', ''))
     const title = blocks.find(block => text.slice(block.start, block.end).startsWith('星河科技'))!
     const date = blocks.find(block => text.slice(block.start, block.end) === '2024.07 — 至今')!
+    expect(text.slice(title.start, title.end)).toBe(template.id === 'meowth' ? '星河科技 | ' : '星河科技 | 前端开发工程师 | ')
+    expect(blocks[blocks.indexOf(date) - 1].end).toBe(date.start)
     expect(date.top).toBe(title.top)
     if (template.id === 'typst') expect(date.left).toBeLessThan(title.left!)
     else expect(date.left).toBeGreaterThan(title.left!)
@@ -132,7 +152,8 @@ describe('可投递 PDF', () => {
     const text = '林沐\n项目经历\n' + Array.from({ length: 5 }, (_, index) => `第 ${index + 1} 个跨部门协作运营管理系统 | 前端开发与测试负责人\n2023.01 — 2024.06\n- ${'使用 React 开发业务组件并完成测试。'.repeat(3)}\n`).join('\n')
     const pdf = await createResumePdf(text, '简历.pdf', font, template.id, undefined, { fitOnePage: true })
     expect(pdf.pageCount).toBe(1)
-    expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
+    const expected = template.id === 'meowth' ? text.replaceAll('系统 | 前端开发与测试负责人', '系统 前端开发与测试负责人') : text
+    expect(compact((await inspect(pdf.file)).text)).toBe(compact(expected))
     for (const page of pdf.pages) {
       const dates = page.blocks.filter(block => text.slice(block.start, block.end) === '2023.01 — 2024.06')
       for (const date of dates) expect(page.blocks.some(block => block.kind === 'body' && block.top === date.top && text.slice(block.start, block.end).startsWith('第 '))).toBe(true)
@@ -142,6 +163,17 @@ describe('可投递 PDF', () => {
       }
     }
   }, 15000)
+
+  it('跨页时项目标题与两行说明一起排到下一页', async () => {
+    const title = '门店客流分析 | 数据分析师 | 2024.03 - 2024.09'
+    const detail = '- ' + '按渠道拆分数据，记录实验结果并与门店核对。'.repeat(3)
+    const text = ['项目经历', ...Array(38).fill('- 核对门店数据。'), title, detail].join('\n')
+    const pdf = await createResumePdf(text, '简历.pdf', font, 'meowth')
+    expect(pdf.pageCount).toBe(2)
+    const second = pdf.pages[1].blocks
+    expect(second[0].start).toBe(text.indexOf(title))
+    expect(second.some(block => text.slice(block.start, block.end) === detail)).toBe(true)
+  })
 
   it('长段落自动换行并缩进一页，页面不溢出、没有遗漏或重复文本', async () => {
     const text = '李四\n项目经历\n' + '负责 React 组件开发与性能优化，记录接口耗时与问题定位过程。'.repeat(70)
@@ -166,7 +198,13 @@ describe('可投递 PDF', () => {
     expect(pdf.pageCount).toBe(1)
     const result = await inspect(pdf.file)
     expect(result.count).toBe(1)
-    expect(compact(result.text)).toBe(compact(text))
+    const expected = template.id === 'meowth' ? text
+      .replace('华东示例大学 · 软件工程 · 本科', '华东示例大学 软件工程 本科')
+      .replace('星河科技 · 前端开发工程师', '星河科技 前端开发工程师')
+      .replace('远山软件 · 前端开发实习生', '远山软件 前端开发实习生')
+      .replace('客户运营工作台 · 独立开发', '客户运营工作台 独立开发')
+      .replace('在线协作笔记 · 毕业设计', '在线协作笔记 毕业设计') : text
+    expect(compact(result.text)).toBe(compact(expected))
     for (const block of pdf.pages[0].blocks) {
       expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - pdf.appliedStyle!.margin)
       if (block.fontSize !== undefined) expect(block.fontSize).toBeGreaterThanOrEqual(8)
@@ -213,6 +251,24 @@ describe('可投递 PDF', () => {
 })
 
 describe('自定义排版', () => {
+  it.each(['modern', 'brilliant'] as const)('%s：标题描边与文字使用同一主题色', async template => {
+    const accent = '#365281'
+    const pdf = await createResumePdf('专业技能\n前端开发', '简历.pdf', font, template, null, { accent })
+    const task = getDocument({ data: new Uint8Array(await pdf.file.arrayBuffer()) })
+    try {
+      const doc = await task.promise
+      const { fnArray, argsArray } = await (await doc.getPage(1)).getOperatorList()
+      const mode = fnArray.indexOf(OPS.setTextRenderingMode)
+      expect(mode).toBeGreaterThanOrEqual(0)
+      const stroke = fnArray.indexOf(OPS.setStrokeRGBColor, mode)
+      const fill = fnArray.indexOf(OPS.setFillRGBColor, mode)
+      expect(stroke).toBeGreaterThan(mode)
+      expect(stroke).toBeLessThan(fill)
+      expect(argsArray[stroke]).toEqual([accent])
+      expect(argsArray[fill]).toEqual([accent])
+    } finally { await task.destroy() }
+  })
+
   it('恢复旧草稿时回退默认值并校验排版范围', () => {
     expect(sameResumeStyle(undefined, DEFAULT_RESUME_STYLE)).toBe(true)
     expect(sameResumeStyle({ fontFamily: 'serif' }, DEFAULT_RESUME_STYLE)).toBe(false)
@@ -258,6 +314,7 @@ describe('自定义排版', () => {
     const section = ['项目经历', '', entry, '- 对接供应商，推进平台上线交付。']
     const text = ['林沐', ...Array(6).fill(section).flat()].join('\n')
     const pdf = await createResumePdf(text, '简历.pdf', font, template, undefined, { margin: 66, fontSize: 13, lineHeight: 2 })
+    // Long titles stay in the body, so their separators must remain visible.
     expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
     for (const page of pdf.pages) {
       expect(page.blocks.filter(block => block.kind !== 'blank').at(-1)?.kind).not.toBe('heading')

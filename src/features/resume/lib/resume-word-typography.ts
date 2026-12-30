@@ -20,10 +20,11 @@ const designs = {
 type ParagraphStyle = {
   id: string; size: number; line: number; color: string
   before?: number; after?: number; bold?: boolean; keep?: boolean
+  fonts?: string
   align?: 'left' | 'right' | 'center'; border?: string
 }
 
-function paragraphStyle({ id, size, line, color, before = 0, after = 0, bold, keep, align = 'left', border = '' }: ParagraphStyle) {
+function paragraphStyle({ id, size, line, color, before = 0, after = 0, bold, keep, align = 'left', border = '', fonts = '' }: ParagraphStyle) {
   const normal = id === 'Normal'
   const halfPoints = Math.round(size * 2)
   const name = id === 'Heading1' ? 'heading 1' : id
@@ -33,16 +34,18 @@ function paragraphStyle({ id, size, line, color, before = 0, after = 0, bold, ke
     '<w:widowControl/>' + border + '<w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/><w:snapToGrid w:val="0"/>' +
     `<w:spacing w:before="${twips(before)}" w:after="${twips(after)}" w:line="${twips(line)}" w:lineRule="exact"/>` +
     `<w:jc w:val="${align}"/>` + (id === 'Heading1' ? '<w:outlineLvl w:val="0"/>' : '') +
-    '</w:pPr><w:rPr>' + (bold ? '<w:b/><w:bCs/>' : '') +
+    '</w:pPr><w:rPr>' + fonts + (bold ? '<w:b/><w:bCs/>' : '') +
     `<w:color w:val="${color}"/><w:sz w:val="${halfPoints}"/><w:szCs w:val="${halfPoints}"/></w:rPr></w:style>`
 }
 
+function inlineRule(template: WordTemplate) {
+  return template === 'meowth' || template === 'brilliant' || template === 'typst'
+}
+
 function headingBorder(template: WordTemplate, accent: string) {
-  if (template === 'sidebar') return ''
-  const side = template === 'modern' ? 'left' : 'bottom'
-  const thickness = template === 'modern' ? 20 : template === 'typst' ? 7 : 5
+  if (inlineRule(template) || template === 'modern' || template === 'sidebar') return ''
   const color = template === 'classic' ? 'B3BABF' : accent
-  return `<w:pBdr><w:${side} w:val="single" w:sz="${thickness}" w:space="${side === 'left' ? 6 : 2}" w:color="${color}"/></w:pBdr>`
+  return `<w:pBdr><w:bottom w:val="single" w:sz="5" w:space="2" w:color="${color}"/></w:pBdr>`
 }
 
 export function wordTypography(template: WordTemplate, style: ResumeStyle) {
@@ -50,7 +53,7 @@ export function wordTypography(template: WordTemplate, style: ResumeStyle) {
   const { size, space, leading, fontScale } = resumePdfTypography({ style }, theme.body)
   const accent = /^#[\da-f]{6}$/i.test(style.accent) ? style.accent.slice(1).toUpperCase() : theme.accent
   const serif = style.fontFamily === 'serif'
-  const latin = serif ? 'Times New Roman' : 'Calibri'
+  const latin = serif ? 'Times New Roman' : 'Arial'
   const fonts = `<w:rFonts w:ascii="${latin}" w:hAnsi="${latin}" w:eastAsia="${serif ? 'SimSun' : 'Microsoft YaHei'}" w:cs="${latin}"/>`
   const compact = template === 'compact'
   const sidebar = template === 'sidebar'
@@ -59,20 +62,25 @@ export function wordTypography(template: WordTemplate, style: ResumeStyle) {
   const ink = designed ? '292B30' : '2B3038'
   const muted = '61666E'
   const line = style.fontSize * style.lineHeight
+  const entryLeading = leading(theme.body + .5, template === 'typst' ? 17 : template === 'persian' ? 16.5 : 16)
+  // Word adds the bottom border and its clearance outside the line box.
+  const borderSpace = template === 'classic' || compact || template === 'persian' ? 2 + 5 / 8 : 0
+  const afterHeading = Math.max(0, space(template === 'persian' ? 8 : compact ? 5 : designed ? 6 : 7) - borderSpace)
+  const headingGap = space(theme.gap)
   const styles: ParagraphStyle[] = [
-    { id: 'Normal', size: style.fontSize, line, color: ink, after: space(compact ? 1 : 2) },
+    { id: 'Normal', fonts, size: style.fontSize, line, color: ink, after: space(compact ? 1 : 2) },
     { id: 'ResumeName', size: size(theme.name), line: leading(theme.name, designed ? theme.name + 9 : compact ? 27 : 34),
       color: designed ? ink : accent, bold: true, keep: true, after: space(compact ? 3 : designed ? 5 : 6), align },
     { id: 'Contact', size: size(9.5), line: leading(9.5, compact ? 13 : 15), color: template === 'brilliant' ? accent : muted,
       after: space(designed || compact ? 1 : 2), align },
     { id: 'Heading1', size: size(theme.heading), line: leading(theme.heading, compact ? 16 : designed ? 19 : 20),
-      color: accent, bold: true, keep: !sidebar, before: sidebar ? 0 : space(theme.gap),
-      after: sidebar ? 0 : space(compact ? 5 : designed ? 6 : 7), border: headingBorder(template, accent) },
-    { id: 'EntryTitle', size: size(theme.body + (designed ? .5 : 0)), line: designed ? leading(theme.body + .5, 16) : line,
-      color: ink, bold: true, keep: true, before: space(sidebar ? 0 : designed ? 2 : 3), after: space(4) },
-    { id: 'EntryDetail', size: size(theme.body + .5), line: leading(theme.body + .5, 16), color: ink, before: space(2), after: space(4) },
-    { id: 'EntryRole', size: style.fontSize, line, color: template === 'brilliant' ? accent : muted, after: space(5) },
-    { id: 'EntryDate', size: size(9.2), line, color: muted, before: space(2), align: template === 'typst' ? 'left' : 'right' },
+      color: accent, bold: true, keep: !sidebar,
+      before: sidebar ? 0 : headingGap, after: sidebar ? 0 : afterHeading, border: headingBorder(template, accent) },
+    { id: 'EntryTitle', size: size(theme.body + (designed ? .5 : 0)), line: designed ? entryLeading : line,
+      color: ink, bold: true, keep: true, before: space(sidebar ? 0 : designed ? 2 : 3), after: space(designed ? 5 : 4) },
+    { id: 'EntryDetail', keep: true, size: size(theme.body + .5), line: entryLeading, color: ink, before: space(2), after: space(5) },
+    { id: 'EntryRole', keep: true, size: style.fontSize, line, color: template === 'brilliant' ? accent : muted, after: space(5) },
+    { id: 'EntryDate', keep: true, size: size(9.2), line, color: muted, before: space(2), align: template === 'typst' ? 'left' : 'right' },
     { id: 'ResumeSpace', size: 1, line: Math.max(1, space(compact ? 2 : designed ? 4 : 3)), color: ink },
   ]
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -80,5 +88,9 @@ export function wordTypography(template: WordTemplate, style: ResumeStyle) {
     `<w:docDefaults><w:rPrDefault><w:rPr>${fonts}<w:lang w:val="en-US" w:eastAsia="zh-CN"/></w:rPr></w:rPrDefault></w:docDefaults>` +
     styles.map(paragraphStyle).join('') +
     `<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="${accent}"/><w:u w:val="single"/></w:rPr></w:style></w:styles>`
-  return { styles: xml, designed, space, fontScale }
+  const headerHeight = (id: string) => {
+    const format = styles.find(style => style.id === id)!
+    return format.line + (format.after ?? 0)
+  }
+  return { styles: xml, designed, space, fontScale, accent, headingGap, afterHeading, inline: inlineRule(template), headerHeight }
 }

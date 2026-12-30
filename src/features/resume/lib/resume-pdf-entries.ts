@@ -69,12 +69,27 @@ export function resumeEntryColumns(title: ResumeLayoutParagraph): ResumeLayoutPa
   const parts: ResumeLayoutParagraph[] = []
   let start = 0
   for (const match of title.text.matchAll(delimiter)) {
-    // Keep separators visible and selectable in the same order as the original.
     const end = match.index + match[0].length
+    if (!title.text.slice(start, match.index).trim() || !title.text.slice(end).trim()) continue
     parts.push({ ...title, text: title.text.slice(start, end), start: title.start + start, end: title.start + end })
     start = end
   }
   if (!parts.length || parts.length > 2) return [title]
   if (start < title.text.length) parts.push({ ...title, text: title.text.slice(start), start: title.start + start, end: title.end })
   return parts
+}
+
+/** A column gap replaces the source separator only when the cells are actually
+ * laid out separately. Keep the complete source range for selection/editing. */
+export function resumeEntryCells(entry: ResumeEntry, split: boolean, textWidth: number, gap: number, bodySize: number): ResumeLayoutParagraph[] {
+  const displayText = (part: ResumeLayoutParagraph) => ({
+    ...part, text: part.text.replace(/(?:\s+[|｜·])?\s+$/, ''),
+  })
+  const title = entry.title.end === entry.date?.start ? displayText(entry.title) : entry.title
+  if (!split) return [title]
+  const parts = resumeEntryColumns(title)
+  // If the available width is too small, keep the title and its internal
+  // punctuation intact instead of wrapping into several very narrow columns.
+  if (textWidth - gap * (parts.length - 1) < bodySize * 6 * parts.length) return [title]
+  return parts.map((part, index) => index < parts.length - 1 ? displayText(part) : part)
 }

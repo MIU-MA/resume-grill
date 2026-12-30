@@ -42,6 +42,7 @@ describe('editable Word resume', () => {
     expect(body).toContain('<w:pStyle w:val="Heading1"')
     expect(body).not.toMatch(/<w:(?:drawing|pict|altChunk|documentProtection)\b/)
     expect(body.includes('<w:tbl>')).toBe(!['classic', 'modern', 'compact'].includes(id))
+    expect(body.includes('<w:tab w:val="bar" w:pos="1540"/>')).toBe(id === 'sidebar')
     expect(body.indexOf('2018.09') < body.indexOf('星辰大学')).toBe(id === 'typst')
     expect(body).not.toMatch(/[|｜·]\s*<\/w:t>/)
     expect(refs).toContain('Target="mailto:ming@example.org"')
@@ -49,6 +50,32 @@ describe('editable Word resume', () => {
     const restored = await readWordResume(data)
     expect(restored).not.toMatch(/\|\s*\|/)
     for (const field of text.split(/[\n\t|]/)) expect(restored.split(field.trim())).toHaveLength(2)
+  })
+
+  it.each(['meowth', 'typst', 'brilliant'] as const)('keeps the %s heading rule on the title line', async template => {
+    const { body, styles, data } = await generate({ template })
+    expect(body).toContain('<w:tab w:val="right"')
+    expect(styles).not.toContain('<w:bottom w:val="single"')
+    expect(styles).toMatch(/w:styleId="Normal"[\s\S]*?<w:rFonts [^>]*w:eastAsia="Microsoft YaHei"/)
+    expect((await readWordResume(data)).split('\n')).toContain('教育经历')
+  })
+
+  it('keeps the accent beside the modern heading and outside editable text', async () => {
+    const { body, data } = await generate({ template: 'modern' })
+    expect(body).toContain('<w:shd w:val="clear" w:fill="305E87"/>')
+    expect(body).toContain('<w:tab w:val="left" w:pos="180"/>')
+    expect(await readWordResume(data)).toBe(text)
+  })
+
+  it('spans a separate role across the title columns without repeating dates', async () => {
+    const role = '零售数据开发工程师'
+    const { body, data } = await generate({
+      template: 'meowth',
+      text: ['苏明远', '工作经历', '蓝桥零售 | 华东区', role, '2021.07 - 至今', '负责数据看板。'].join('\n'),
+    })
+    expect(body).toContain('<w:gridSpan w:val="3"/>')
+    const raw = await readWordResume(data)
+    for (const field of ['蓝桥零售', '华东区', role, '2021.07 - 至今', '负责数据看板。']) expect(raw.split(field)).toHaveLength(2)
   })
 
   it('uses the fitted style, even below the manual size limit', async () => {

@@ -31,7 +31,9 @@ it.each(RESUME_TEMPLATES)('$name：左右照片实际出现在 PDF 中，抬头�
         else expect(block.left! + block.width!).toBeLessThanOrEqual(left - 18 + .01)
       }
       const extracted = (await page.getTextContent()).items.flatMap(item => 'str' in item ? [item.str] : []).join('')
-      expect(extracted.replace(/\s/g, '')).toBe(text.replace(/\s/g, ''))
+      const expected = template.id === 'meowth' ? text.replace('测试大学 | 软件工程 | 2023-09', '测试大学 软件工程 2023-09')
+        : ['brilliant', 'persian', 'typst'].includes(template.id) ? text.replace('软件工程 | 2023-09', '软件工程 2023-09') : text
+      expect(extracted.replace(/\s/g, '')).toBe(expected.replace(/\s/g, ''))
     } finally { await task.destroy() }
   }
 }, 15000)
