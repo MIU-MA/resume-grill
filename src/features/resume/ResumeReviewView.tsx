@@ -5,6 +5,7 @@ import { ListTree, Redo2, SlidersHorizontal, Undo2 } from 'lucide-react'
 import { normalizeResumeStyle, type ResumeStyle } from '@/domain/resume-style'
 import { ResumeStylePanel } from './ResumeStylePanel'
 import { downloadResumeFile } from './lib/resume-revision'
+import { WordExportButton } from './WordExportButton'
 import { ResumeOutline } from './ResumeOutline'
 import { ResumePreflight } from './ResumePreflight'
 import { ResumeFitPanel } from './ResumeFitPanel'
@@ -139,6 +140,10 @@ export function ResumeReviewView({ documentId, sourceFile, demo, extracted, anal
         <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-text-secondary">{documentPicker ?? <><FileText size={14} className="flex-none max-sm:hidden" /><span className="truncate">{sourceFile}</span></>}</span>
         <span className="flex-none text-meta text-text-tertiary max-md:hidden">{editingText.length} 字 · {pageCountChanged && `原稿 ${extracted.pageCount} 页 → 新稿 `}{pdf.artifact?.pageCount ?? extracted.pageCount} 页</span>
         <div className="flex flex-none items-center gap-1">
+          <WordExportButton text={editingText} sourceFile={sourceFile} template={template} style={style}
+            photo={photo} original={fromTemplate ? undefined : original} artifact={pdf.artifact}
+            currentDraft={!!revisionDraft} pagesWithoutText={missingPages}
+            disabled={revisionBusy || leaving || photoReading || analyzing || (!!onLoadOriginal && !original && !originalError)} />
           {!revisionDraft && !fromTemplate && !canUseOriginal && tab === 'raw' &&
             <Button aria-label="下载排版后的 PDF" className="h-8 px-2.5 text-label" variant="primary" disabled={workflowBlocked || !pdf.artifact || photoUnresolved || photoReading} onClick={() => { if (pdf.artifact) downloadResumeFile(pdf.artifact.file) }}><Download size={15}/>下载 PDF</Button>}
           {onDownloadResume && !revisionDraft && <Button aria-label={downloadLabel} title={revisionPending ? '请先保存新稿或放弃修改' : '下载当前简历附件'} className="h-8 px-2.5 text-label" variant={!fromTemplate && !canUseOriginal && tab === 'raw' ? 'ghost' : 'primary'} disabled={workflowBlocked || downloading} onClick={() => { void downloadResume() }}>{downloading ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}<span className={fromTemplate ? '' : 'max-sm:hidden'}>{downloadLabel}</span></Button>}

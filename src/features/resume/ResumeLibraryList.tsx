@@ -12,6 +12,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { ResumeCover } from './ResumeCover'
 import { ResumeNameDialog } from './ResumeNameDialog'
 import { PdfPages } from './PdfPages'
+import { WordExportButton } from './WordExportButton'
 
 type Entry = ReturnType<typeof resumeLibraryEntries>[number]
 type Props = {
@@ -108,22 +109,31 @@ export function ResumeLibraryList({ records, documents, onOpenRecord, onOpenDocu
         </button>
         <div className="library-row-actions flex flex-none items-center gap-2 text-body">
           {document && <button type="button" className="px-1 py-2 text-text-secondary hover:text-text-primary" onClick={() => { markRecent(); onOpenDocument(document) }}>{document.revisionDraft ? '继续编辑' : '查看与编辑'}</button>}
-          {document && isPdf(document.originalFile) && !document.revisionDraft && <button type="button" className="flex items-center gap-1 px-1 py-2 text-info hover:underline" aria-label={`下载 ${title}`} onClick={async () => {
-            try {
-              const { downloadResumeFile } = await import('./lib/resume-revision')
-              downloadResumeFile(document.originalFile!)
-              setError('')
-            } catch { setError('下载失败，请打开简历后重试。') }
-          }}><Download size={14} />下载 PDF</button>}
-          {record && <button type="button" className="px-1 py-2 text-brand" onClick={() => { markRecent(); onOpenRecord(record) }}>{Object.values(record.sessions).flat().some(session => session.status === 'in_progress') ? '继续面试' : '打开练习'}</button>}
-          {document && <div className="library-manage">
-            <button type="button" title="重命名" aria-label={'重命名 ' + title} onClick={() => setNaming({ source: document, copying: false })}><PencilLine size={15} /></button>
-            <button type="button" title="复制简历" aria-label={'复制 ' + title} onClick={() => setNaming({ source: document, copying: true })}><Copy size={15} /></button>
+          {document && <div className="library-downloads">
+            {document.originalFile && <button type="button" className="flex items-center gap-1 px-1 py-2 text-info hover:underline"
+              title="下载已保存的附件，不含暂存修改" aria-label={`下载 ${title}`} onClick={async () => {
+                try {
+                  const { downloadResumeFile } = await import('./lib/resume-revision')
+                  downloadResumeFile(document.originalFile!)
+                  setError('')
+                } catch { setError('下载失败，请打开简历后重试。') }
+              }}><Download size={14} />{isPdf(document.originalFile) && !document.revisionDraft ? '下载 PDF' : '下载原件'}</button>}
+            <WordExportButton compact text={document.review?.rawText ?? document.extracted.text}
+              sourceFile={document.sourceFile} template={document.pdfTemplate ?? (isPdf(document.originalFile) ? 'original' : undefined)}
+              style={document.pdfStyle} photo={document.photo} original={document.originalFile}
+              draftExists={!!document.revisionDraft} pagesWithoutText={document.extracted.pagesWithoutText} />
           </div>}
-          <button type="button" title="删除" className="grid size-8 place-items-center text-text-tertiary hover:text-danger" aria-label={`删除 ${title}`} onClick={async () => {
-            if (!await confirmation.confirm({ title: '删除简历', message: `将删除「${title}」及关联的检查文档和练习记录，此操作无法撤销。投递草稿中的附件会保留。`, confirmLabel: '删除简历与记录' })) return
-            try { await (record ? onDeleteRecord(record.id) : onDeleteDocument(document!.id)); setError(''); setNotice('') } catch { setError('删除未完成，请重试。') }
-          }}><Trash2 size={14} /></button>
+          {record && <button type="button" className="px-1 py-2 text-brand" onClick={() => { markRecent(); onOpenRecord(record) }}>{Object.values(record.sessions).flat().some(session => session.status === 'in_progress') ? '继续面试' : '打开练习'}</button>}
+          <div className="library-manage">
+            {document && <>
+              <button type="button" title="重命名" aria-label={'重命名 ' + title} onClick={() => setNaming({ source: document, copying: false })}><PencilLine size={15} /></button>
+              <button type="button" title="复制简历" aria-label={'复制 ' + title} onClick={() => setNaming({ source: document, copying: true })}><Copy size={15} /></button>
+            </>}
+            <button type="button" title="删除" className="text-text-tertiary" aria-label={`删除 ${title}`} onClick={async () => {
+              if (!await confirmation.confirm({ title: '删除简历', message: `将删除「${title}」及关联的检查文档和练习记录，此操作无法撤销。投递草稿中的附件会保留。`, confirmLabel: '删除简历与记录' })) return
+              try { await (record ? onDeleteRecord(record.id) : onDeleteDocument(document!.id)); setError(''); setNotice('') } catch { setError('删除未完成，请重试。') }
+            }}><Trash2 size={14} /></button>
+          </div>
         </div>
       </div>
     })}

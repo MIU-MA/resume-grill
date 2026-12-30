@@ -186,7 +186,7 @@ export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtra
           {parseError && <p role="alert" className="mt-3 text-body text-danger">{parseError}<button type="button" className="ml-2 underline" onClick={() => setParseError(null)}>关闭</button></p>}
           {error && <p role="alert" className="mt-3 text-body text-danger">{error}</p>}
           <div className="library-note">
-            <p>{configured ? '导入时会把简历正文发给已配置的模型检查，可能产生费用。' : '新建、排版和下载 PDF 无需配置模型。'}
+            <p>{configured ? '导入时会把简历正文发给已配置的模型检查，可能产生费用。' : '新建简历、导出 PDF 和 Word 无需配置模型。'}
               <button type="button" onClick={() => settingsDialog.onOpenSettings('model')}>{configured ? '模型设置' : '配置 AI 检查'}</button>
             </p>
             {hasFiles && demo}

@@ -177,7 +177,7 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
         </div>
         <footer>
           <div className="text-label text-text-secondary">{error ? <span id="builder-error" role="alert" className="text-danger">{error}</span> : draftFailed ? '暂存失败，请勿刷新。生成后请下载备份。' : busy ? '正在生成 PDF 并打开编辑器…' : <>
-            <span>{!source && dirty ? '草稿已暂存在此标签页。' : '生成后可继续编辑、下载 PDF。'}</span>
+            <span>{!source && dirty ? '草稿已暂存在此标签页。' : '生成后可编辑，支持导出 PDF 和 Word。'}</span>
             <span className="max-sm:hidden">基本信息和经历可用于官网投递。</span>
           </>}</div>
           <div className="ml-auto flex flex-wrap justify-end gap-3 whitespace-nowrap">

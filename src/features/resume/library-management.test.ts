@@ -5,10 +5,18 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ResumeLibraryList } from './ResumeLibraryList'
 import { TemplateShelf } from './TemplateShelf'
 import type { ResumeDocument } from './lib/resume-library'
+import { DEFAULT_RESUME_STYLE } from '@/domain/resume-style'
 
 let root: Root
 let host: HTMLDivElement
 const database = vi.hoisted(() => new Map<string, ResumeDocument>())
+const downloadOriginal = vi.hoisted(() => vi.fn())
+const wordExport = vi.hoisted(() => vi.fn())
+vi.mock('./lib/resume-revision', () => ({ downloadResumeFile: downloadOriginal }))
+vi.mock('./WordExportButton', () => ({
+  WordExportButton: (props: { sourceFile: string }) =>
+    createElement('button', { onClick: () => wordExport(props), 'aria-label': '导出 Word ' + props.sourceFile }, 'Word'),
+}))
 vi.mock('idb-keyval', () => ({
   get: async (id: string) => database.get(id),
   set: async (id: string, value: ResumeDocument) => database.set(id, value),
@@ -23,6 +31,7 @@ beforeEach(() => {
   root = createRoot(host)
   sessionStorage.clear()
   database.clear()
+  vi.clearAllMocks()
 })
 afterEach(async () => {
   await act(async () => root.unmount())
@@ -90,4 +99,39 @@ it('正文搜索、快速预览、复制冲突和重命名后回到简历库', a
   expect(host.textContent).toContain('技术岗.txt')
   expect(host.textContent).not.toContain('新版本.txt')
   expect(database.get(source.id)?.sourceFile).toBe('产品.txt')
+})
+
+it('原附件和排版后的 Word 可分别下载，导出只读取已保存版本并传递草稿提示', async () => {
+  // Keep thumbnails offscreen in jsdom, which has no canvas renderer.
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+  const original = new File(['word-bytes'], '产品.docx')
+  const source: ResumeDocument = {
+    id: 'resume-document:docx', sourceFile: original.name, originalFile: original, updatedAt: 12, demo: false,
+    extracted: { text: '导入正文', pageCount: 1, charCount: 4 },
+    review: { rawText: '已保存正文', reviewedCandidates: [], analysisGoal: 'overall', jobDescription: '' },
+    revisionDraft: { baseText: '已保存正文', text: '暂存内容' },
+  }
+  const pdf: ResumeDocument = {
+    ...source, id: 'resume-document:pdf', sourceFile: '上传.pdf', originalFile: new File(['pdf'], '上传.pdf'),
+    review: undefined, revisionDraft: undefined, extracted: { ...source.extracted, pageCount: 2, pagesWithoutText: [2] },
+  }
+  const styled: ResumeDocument = {
+    ...pdf, id: 'resume-document:composed:new', sourceFile: '技术.pdf', originalFile: new File(['pdf'], '技术.pdf'),
+    pdfTemplate: 'sidebar', pdfStyle: { ...DEFAULT_RESUME_STYLE, fontSize: 11 },
+  }
+  await act(async () => root.render(createElement(ResumeLibraryList, {
+    records: [], documents: [source, pdf, styled], onOpenRecord: vi.fn(), onOpenDocument: vi.fn(),
+    onDeleteDocument: vi.fn(), onDeleteRecord: vi.fn(), onDocumentChanged: vi.fn(),
+  })))
+  expect(host.querySelector('[aria-label="下载 产品.docx"]')?.textContent).toBe('下载原件')
+  await click('下载 产品.docx')
+  await vi.waitFor(() => expect(downloadOriginal).toHaveBeenCalledExactlyOnceWith(original))
+  expect(wordExport).not.toHaveBeenCalled()
+  await click('导出 Word 产品.docx')
+  expect(wordExport).toHaveBeenLastCalledWith(expect.objectContaining({ text: '已保存正文', compact: true, draftExists: true, original }))
+  await click('导出 Word 上传.pdf')
+  expect(wordExport).toHaveBeenLastCalledWith(expect.objectContaining({ text: '导入正文', draftExists: false, template: 'original', pagesWithoutText: [2] }))
+  await click('导出 Word 技术.pdf')
+  expect(wordExport).toHaveBeenLastCalledWith(expect.objectContaining({ style: styled.pdfStyle, template: 'sidebar' }))
+  expect(downloadOriginal).toHaveBeenCalledOnce()
 })

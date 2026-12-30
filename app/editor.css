@@ -89,7 +89,8 @@
   .document-nav [role=tablist] { height: 42px; }
   .document-nav [role=tab] { font-size: var(--text-label); padding-inline: 6px; }
   .document-nav > button { padding-inline: 0; }
-  .document-nav .resume-template-picker button { padding-inline: 6px; gap: 4px; font-size: var(--text-meta); }
+  .document-nav .resume-edit-layout-row > .resume-template-picker { flex: 1 1 max-content; }
+  .document-nav .resume-template-picker button { white-space: nowrap; padding-inline: 6px; gap: 4px; font-size: var(--text-meta); }
   .edit-modes button { padding-inline: 8px; }
   .draft-actions > div > div { flex: 1 0 100%; justify-content: space-between; }
   .draft-actions button { padding-inline: 6px; }
@@ -209,4 +210,35 @@
   .resume-studio .writing-tools .edit-modes button { padding-inline: 5px; }
   .resume-studio .writing-tools .edit-modes button svg { display: none; }
   .studio-outline .mail-input { font-size: 16px; }
+}
+
+/* Editable Word export shares the current draft without changing its saved PDF. */
+.word-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; padding-inline: 10px; white-space: nowrap; color: var(--color-info); background: var(--color-surface); border: 1px solid var(--color-line-strong); font-size: var(--text-label); }
+.word-trigger:hover { background: var(--color-info-soft); }
+.word-trigger:disabled { opacity: .45; cursor: default; }
+.word-trigger span { margin-right: -2px; }
+.word-compact { border-color: transparent; background: transparent; padding-inline: 4px; }
+.word-dialog { width: min(448px,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; background: var(--color-surface); border: 1px solid var(--color-line-strong); color: var(--color-text-primary); box-shadow: var(--shadow-card); }
+.word-dialog header, .word-dialog footer, .word-summary, .word-photos, .word-omit { display: flex; gap: 12px; align-items: center; }
+.word-dialog header { justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--color-line); font-size: var(--text-section); }
+.word-dialog header button { padding: 4px; }
+.word-dialog footer { justify-content: flex-end; padding: 12px 20px; border-top: 1px solid var(--color-line); }
+.word-options { display: grid; gap: 14px; padding: 20px; grid-template-columns: minmax(0,1fr); font-size: var(--text-label); }
+.word-dialog p { margin: 0; line-height: 1.65; }
+.word-summary { gap: 18px; }
+.word-summary img { border: 1px solid var(--color-line); width: 84px; height: auto; box-shadow: var(--shadow-card); }
+.word-summary > div { flex: 1; min-width: 0; }
+.word-summary p:first-child { font-size: var(--text-body); font-weight: 600; }
+.word-summary p + p { font-size: var(--text-meta); color: var(--color-text-secondary); }
+.word-summary label { display: block; margin-top: 12px; }
+.word-summary select { width: 100%; margin-top: 4px; height: 36px; line-height: normal; }
+.word-photos { flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.word-photos img { width: 44px; height: 58px; object-fit: contain; }
+.word-photos button { padding: 2px; border: 1px solid var(--color-line); }
+.word-photos button[aria-pressed=true] { border-color: var(--color-info); background: var(--color-info-soft); }
+.word-note { padding: 10px 12px; color: var(--color-text-secondary); background: var(--color-surface-soft); }
+@media (max-width: 639px) {
+  .word-trigger { padding-inline: 5px; gap: 3px; }
+  .word-trigger span { display: none; }
+  .word-dialog .word-options { padding: 14px; }
 }

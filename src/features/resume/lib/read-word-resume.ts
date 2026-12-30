@@ -58,7 +58,8 @@ function content(node: Element, links: Relations): string {
     const cells = parts.map(clean).filter(Boolean)
     // Keep school, degree and dates together, but don't flatten multi-line blocks.
     const inline = cells.length <= 4 && cells.every(cell => !cell.includes('\n') && !isResumeHeading(cell) && cell.length <= 100)
-    return cells.join(inline ? ' | ' : '\n') + '\n'
+    if (!inline) return cells.join('\n') + '\n'
+    return cells.slice(1).reduce((line, cell) => line + (/[|｜·]$/.test(line) || /^[|｜·]/.test(cell) ? ' ' : ' | ') + cell, cells[0] ?? '') + '\n'
   }
   if (tag === 'p') {
     const line = clean(text)
