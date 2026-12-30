@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ExternalLink, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { applicationTemplate, type CareerPage, type MailSender } from '@/domain/mail-schema'
-import { draftIssues, websiteLinks, type Draft, type DraftField } from './lib/draft-state'
+import { draftIssues, manualListing, websiteLinks, type Draft, type DraftField } from './lib/draft-state'
 import type { JobPreparationIntent } from '@/domain/job-preparation'
 import { JobPreparationPanel } from '../jobs/JobPreparationPanel'
 import { PastedCareerForm } from '../jobs/PastedCareerForm'
@@ -28,7 +28,8 @@ export function DraftEditor({ draft, sender, template, connected, busy, focusReq
   const [emailMode, setEmailMode] = useState(false)
   const links = websiteLinks(draft)
   const [applicationUrl, setApplicationUrl] = useState(links[0]?.url ?? '')
-  const websiteMode = links.length > 0 && !emailMode
+  const listing = manualListing(draft)
+  const websiteMode = (!!listing || links.length > 0) && !emailMode
   const issues = draftIssues(draft).filter(issue => !websiteMode || ['company', 'role', 'sourceUrl'].includes(issue.field))
   const sourcePage: CareerPage | undefined = draft.extraction?.url === draft.sourceUrl ? draft.extraction : undefined
   const focusField = (field: DraftField) => {
@@ -36,7 +37,7 @@ export function DraftEditor({ draft, sender, template, connected, busy, focusReq
     requestAnimationFrame(() => root.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${field}"]`)?.focus())
   }
   useEffect(() => { if (focusRequest) focusField(focusRequest.field) }, [focusRequest])
-  const selectedApplication = links.some(link => link.url === applicationUrl) ? applicationUrl : links[0]?.url
+  const selectedApplication = links.some(link => link.url === applicationUrl) ? applicationUrl : links[0]?.url ?? listing
 
   return <div ref={root} className="mail-editor mx-auto max-w-[860px] space-y-4 p-5 sm:p-6">
     {confirmation.dialog}
@@ -44,14 +45,15 @@ export function DraftEditor({ draft, sender, template, connected, busy, focusReq
     {issues.length > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-line py-3 text-body"><span className="text-text-tertiary">待补充</span>{issues.map(issue => <button className="text-accent underline underline-offset-4" key={issue.field} onClick={() => focusField(issue.field)}>{issue.label}</button>)}</div>}
     {websiteMode && <div className="border border-line bg-surface-soft p-4 text-body">
       <div className="mb-2 font-medium">官网申请</div>
-      <p className="my-2 text-body leading-relaxed text-text-secondary">可用浏览器扩展填写资料并附上简历，核对后在官网提交。</p>
+      <p className="my-2 text-body leading-relaxed text-text-secondary">{listing ? '请在原招聘页确认岗位仍开放，按官网说明申请。完成后可在这里登记，登记只更新本地记录。' : '可用浏览器扩展填写资料并附上简历，核对后在官网提交。'}</p>
       {links.length > 1 && <label className="mail-label mb-3">申请入口<select className="mail-input" value={selectedApplication} onChange={event => setApplicationUrl(event.target.value)}>{links.map(link => <option key={link.url} value={link.url}>{link.label || link.url}</option>)}</select></label>}
-      <div className="flex flex-wrap items-center gap-3">{onWebsiteAutomation && <Button className="h-8 px-3 text-label" disabled={busy || issues.length > 0} onClick={() => onWebsiteAutomation(selectedApplication)}>自动填写官网</Button>}<a href={selectedApplication} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline">打开申请页面<ExternalLink size={13} /></a><Button variant="secondary" className="h-8 px-3 text-label" disabled={issues.length > 0 || !selectedApplication || busy} onClick={() => selectedApplication && onApplied(selectedApplication)}>我已完成官网申请</Button></div>
+      <div className="flex flex-wrap items-center gap-3">{!listing && onWebsiteAutomation && <Button className="h-8 px-3 text-label" disabled={busy || issues.length > 0} onClick={() => onWebsiteAutomation(selectedApplication)}>自动填写官网</Button>}<a href={selectedApplication} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline">{listing ? '打开原招聘页' : '打开申请页面'}<ExternalLink size={13} /></a><Button variant="secondary" className="h-8 px-3 text-label" disabled={issues.length > 0 || !selectedApplication || busy} onClick={() => selectedApplication && onApplied(selectedApplication)}>我已完成官网申请</Button></div>
       <button className="mt-3 text-label text-text-tertiary underline" onClick={() => { setEmailMode(true); focusField('recipient') }}>已有招聘邮箱，改为邮件投递</button>
     </div>}
     {sourcePage?.notes?.length ? <details className="text-body leading-relaxed text-text-secondary"><summary className="cursor-pointer text-text-tertiary">查看网页读取说明</summary>{sourcePage.notes.map(note => <p className="my-2" key={note}>{note}</p>)}</details> : null}
     <div className="space-y-3 border-y border-line py-4">
         <div className="grid grid-cols-2 gap-3"><label className="mail-label">公司{!websiteMode && '（选填）'}<input name="company" className="mail-input" maxLength={120} placeholder="公司名称" value={draft.company} onChange={event => onUpdate({ company: event.target.value })} /></label><label className="mail-label">岗位{!websiteMode && '（选填）'}<input name="role" className="mail-input" maxLength={120} placeholder="岗位名称 / 编号" value={draft.role} onChange={event => onUpdate({ role: event.target.value })} /></label></div>
+        {emailMode && (listing || links.length > 0) && <button type="button" className="text-label text-info underline" onClick={() => setEmailMode(false)}>返回官网申请</button>}
         {!websiteMode && <>
           <label className="mail-label">收件邮箱<input name="recipient" className="mail-input" type="email" placeholder="官网公开的招聘邮箱" value={draft.recipient} onChange={event => onUpdate({ recipient: event.target.value })} /></label>
           {!!sourcePage?.emails.length && <details className="text-body"><summary className="cursor-pointer text-text-secondary">从页面中的 {sourcePage.emails.length} 个邮箱选择</summary><div className="mt-2 max-h-40 space-y-2 overflow-y-auto">{sourcePage.emails.map(candidate => <button className="block w-full border border-line bg-surface-soft p-2 text-left hover:border-line-strong" key={candidate.email} onClick={() => onUpdate({ recipient: candidate.email })}><span className="break-all font-medium">{candidate.email}</span><span className="mt-1 block text-label leading-relaxed text-text-tertiary">{candidate.context}</span></button>)}</div><p className="mb-0 mt-2 text-text-tertiary">请核对上下文，避免选中客服等其他邮箱。</p></details>}

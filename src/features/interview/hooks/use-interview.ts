@@ -233,7 +233,8 @@ export function useInterview(envConfigured: boolean, { onError, onToast, onSessi
 
   const retryRound = useCallback(async (claim: ResumeClaim, index: number, revised: string) => {
     const original = rounds[index]
-    if (!original || original.action !== 'answer' || !revised.trim() || revised.length > 12000 || requests.current.size) return
+    if (!original || original.action !== 'answer' || !revised.trim() || revised.length > 12000) throw new Error('请检查题目，重答内容需在 12000 字以内。')
+    if (requests.current.size) throw new Error('上一条请求还在处理，请稍后重试。')
     const snapshot = activeClaimSnapshot ?? claim
     const { signal, isCurrent, finish } = beginRequest(setLoading)
     onError('')
@@ -241,7 +242,7 @@ export function useInterview(envConfigured: boolean, { onError, onToast, onSessi
       const analysis = cache.current.get(cacheKey(snapshot)) ?? buildClaimAnalysisFromClaim(snapshot)
       const response = await fetch('/api/interview/continue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim: snapshot, context: contextRef.current, action: 'answer', question: original.question, answer: revised, annotation: original.annotation, rounds: rounds.slice(0, index), verifyPoints: analysis.verifyPoints, trapPoints: analysis.trapPoints, llm: getLlmSettings() ?? undefined }), signal: AbortSignal.any([signal, AbortSignal.timeout(100000)]) })
       const data = await response.json()
-      if (!isCurrent()) return
+      if (!isCurrent()) throw new Error('重答已中止，草稿已保留。')
       if (!response.ok || data.error) throw new Error(data.error || '重答评估失败。')
       const updated = rounds.map((round, at) => {
         if (at !== index) return round
@@ -251,8 +252,11 @@ export function useInterview(envConfigured: boolean, { onError, onToast, onSessi
       setRounds(updated)
       if (done) await finalizeSession(snapshot, updated, signal, isCurrent)
       else saveInProgress(snapshot, updated, currentQuestion, currentIntent)
-    } catch (cause) { if (isCurrent()) { const message = cause instanceof Error ? cause.message : '重答失败。'; onError(message); throw new Error(message) } }
-    finally { finish() }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : '重答失败。'
+      if (isCurrent()) onError(message)
+      throw new Error(message)
+    } finally { finish() }
   }, [rounds, activeClaimSnapshot, done, currentQuestion, currentIntent, finalizeSession, saveInProgress, onError, beginRequest])
 
   const regenerateSummary = useCallback(async (claim: ResumeClaim, session: InterviewSession) => {

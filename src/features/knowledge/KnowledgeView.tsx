@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useSessionState } from '@/hooks/use-session-state'
 import { Check, CircleHelp, Lightbulb, Plus } from 'lucide-react'
 import type { ResumeAnalysis, ResumeClaim } from '@/domain/resume-schema'
 import { useUndoQueue } from '@/hooks/use-undo-queue'
@@ -9,6 +10,8 @@ import { Button } from '@/components/ui/Button'
 import type { KnowledgeItem, KnowledgeItemInput, KnowledgeItemPatch } from '@/domain/knowledge'
 
 import {
+  KNOWLEDGE_SOURCE_FILTERS,
+  KNOWLEDGE_STATUS_FILTERS,
   type KnowledgeSort,
   type KnowledgeSourceFilter,
   type KnowledgeStatusFilter,
@@ -19,6 +22,12 @@ import { KnowledgeList } from '@/features/knowledge/KnowledgeList'
 import { KnowledgeEditor } from '@/features/knowledge/KnowledgeEditor'
 import { KnowledgeStudy } from './KnowledgeStudy'
 import { ExternalInterviewReview } from '@/features/interview/ExternalInterviewReview'
+
+type Draft = { id: string; title: string; note: string }
+const NEW_NOTE = 'new'
+const isString = (value: unknown): value is string => typeof value === 'string'
+const isDraftList = (value: unknown): value is Draft[] => Array.isArray(value) &&
+  value.every(item => isString(item?.id) && isString(item.title) && isString(item.note))
 
 type KnowledgeViewProps = {
   analysis?: ResumeAnalysis
@@ -41,13 +50,15 @@ export function KnowledgeView({
   onAdd,
   onRetest,
 }: KnowledgeViewProps) {
-  const [statusFilter, setStatusFilter] = useState<KnowledgeStatusFilter>('open')
-  const [sourceFilter, setSourceFilter] = useState<KnowledgeSourceFilter>('all')
-  const [sortBy, setSortBy] = useState<KnowledgeSort>('updated')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState({ title: '', note: '' })
+  const [statusFilter, setStatusFilter] = useSessionState<KnowledgeStatusFilter>('notes-status', 'open',
+    (v): v is KnowledgeStatusFilter => KNOWLEDGE_STATUS_FILTERS.some(filter => filter.value === v))
+  const [sourceFilter, setSourceFilter] = useSessionState<KnowledgeSourceFilter>('notes-source', 'all',
+    (v): v is KnowledgeSourceFilter => KNOWLEDGE_SOURCE_FILTERS.some(filter => filter.value === v))
+  const [sortBy, setSortBy] = useSessionState<KnowledgeSort>('notes-sort', 'updated',
+    (v): v is KnowledgeSort => v === 'updated' || v === 'claim')
+  const [query, setQuery] = useSessionState('notes-query', '', isString)
+  const [selectedId, setSelectedId] = useSessionState('notes-selected', '', isString)
+  const [drafts, setDrafts] = useSessionState<Draft[]>('notes-drafts', [], isDraftList)
   const [task, setTask] = useState<'notes' | 'study' | 'review'>('notes')
   const undo = useUndoQueue(6000)
 
@@ -61,10 +72,13 @@ export function KnowledgeView({
   }, [analysis?.claims])
 
   const visible = useMemo(() => {
+    const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
     const filtered = knowledgeItems.filter(
       (item) =>
         (statusFilter === 'all' || item.status === statusFilter) &&
-        (sourceFilter === 'all' || item.source === sourceFilter),
+        (sourceFilter === 'all' || item.source === sourceFilter) &&
+        terms.every(term => [item.title, item.note, item.detail, item.question, item.claimTitle]
+          .some(field => field?.toLowerCase().includes(term))),
     )
     return filtered.slice().sort((a, b) => {
       if (sortBy === 'claim') {
@@ -74,49 +88,40 @@ export function KnowledgeView({
       }
       return b.updatedAt - a.updatedAt
     })
-  }, [knowledgeItems, statusFilter, sourceFilter, sortBy, claimIndexById])
+  }, [knowledgeItems, statusFilter, sourceFilter, sortBy, claimIndexById, query])
 
-  const selected = useMemo(
-    () => knowledgeItems.find((i) => i.id === selectedId) ?? null,
-    [knowledgeItems, selectedId],
-  )
-  useEffect(() => {
-    if (visible.length === 0) {
-      setSelectedId(null)
-      return
-    }
-    if (!selectedId || !selected) setSelectedId(visible[0].id)
-  }, [visible, selectedId, selected])
-
-
-  const startAdd = () => {
-    setAdding(true)
-    setEditing(false)
-    setDraft({ title: '', note: '' })
+  const selected = visible.find(item => item.id === selectedId) ?? visible[0]
+  const newDraft = drafts.find(draft => draft.id === NEW_NOTE)
+  const adding = selectedId === NEW_NOTE && !!newDraft
+  const edit = drafts.find(draft => draft.id === selected?.id)
+  const saveDraft = (id: string, value: { title: string; note: string }) =>
+    setDrafts(current => [...current.filter(draft => draft.id !== id), { ...value, id }])
+  const discardDraft = (id: string) => setDrafts(current => current.filter(draft => draft.id !== id))
+  const resetFilters = () => {
+    setQuery('')
+    setSourceFilter('all')
+    setStatusFilter('all')
   }
-
   const submitAdd = () => {
-    const title = draft.title.trim()
-    if (!title) return
-    onAdd({ title, note: draft.note })
-    setAdding(false)
-    setDraft({ title: '', note: '' })
+    if (!newDraft?.title.trim()) return
+    onAdd({ title: newDraft.title.trim(), note: newDraft.note })
+    discardDraft(NEW_NOTE)
+    setSelectedId('')
+    setQuery('')
+    setSourceFilter('all')
+    setSortBy('updated')
+    if (statusFilter === 'mastered') setStatusFilter('open')
   }
 
-  const startEdit = (item: KnowledgeItem) => {
-    setEditing(true)
-    setDraft({ title: item.title, note: item.note })
-  }
-
-  const submitEdit = (item: KnowledgeItem) => {
-    const title = draft.title.trim()
-    if (title) onUpdate(item.id, { title, note: draft.note })
-    setEditing(false)
+  const submitEdit = () => {
+    if (!edit?.title.trim()) return
+    onUpdate(edit.id, { title: edit.title.trim(), note: edit.note })
+    discardDraft(edit.id)
   }
 
   const handleDelete = (item: KnowledgeItem) => {
     onDelete(item.id)
-    setSelectedId(null)
+    setSelectedId('')
     undo.add(`已删除「${item.title}」`, () => { onRestore(item); setSelectedId(item.id) })
   }
 
@@ -145,12 +150,17 @@ export function KnowledgeView({
             </span>
           </div>
         </div>
-        <Button variant="primary" onClick={startAdd} className="max-[620px]:w-full">
-          <Plus size={15} />添加笔记
+        <Button variant="primary" disabled={adding} onClick={() => {
+          if (!newDraft) saveDraft(NEW_NOTE, { title: '', note: '' })
+          setSelectedId(NEW_NOTE)
+        }} className="max-[620px]:w-full">
+          <Plus size={15} />{newDraft && !adding ? '继续新增笔记' : '添加笔记'}
         </Button>
       </div>
 
       {knowledgeItems.length > 0 && <KnowledgeToolbar
+        query={query}
+        onQueryChange={setQuery}
         status={statusFilter}
         source={sourceFilter}
         sort={sortBy}
@@ -162,48 +172,42 @@ export function KnowledgeView({
       {/* 添加表单 */}
       {adding && (
         <KnowledgeEditor
-          title={draft.title}
-          note={draft.note}
-          onChange={setDraft}
+          title={newDraft.title}
+          note={newDraft.note}
+          onChange={value => saveDraft(NEW_NOTE, value)}
           onSubmit={submitAdd}
-          onCancel={() => setAdding(false)}
+          onCancel={() => { discardDraft(NEW_NOTE); setSelectedId('') }}
         />
       )}
 
       {/* 主从布局：左侧列表 + 右侧详情 */}
-      {!knowledgeItems.length ? !adding && <div className="workspace-start py-12 text-center"><Lightbulb aria-hidden="true" /><h3>试着记下第一个问题</h3><p>比如“项目里最难的决定是什么？”先写下当时的选择，再补充原因和结果。</p></div> : <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-3 max-[940px]:grid-cols-1">
+      {!knowledgeItems.length ? !adding && <div className="workspace-start py-12 text-center"><Lightbulb aria-hidden="true" /><h3>试着记下第一个问题</h3><p>比如“项目里最难的决定是什么？”先写下当时的选择，再补充原因和结果。</p></div> : <div className={selected && !adding ? 'grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-3 max-[940px]:grid-cols-1' : ''}>
         <KnowledgeList
           items={visible}
-          selectedId={selectedId}
-          onSelect={(id) => {
-            setSelectedId(id)
-            setEditing(false)
-          }}
+          selectedId={adding ? null : selected?.id ?? null}
+          drafts={drafts.map(draft => draft.id)}
+          onReset={resetFilters}
+          onSelect={setSelectedId}
         />
-
-        {/* 右侧详情面板 */}
-        <div className="overflow-hidden rounded-lg bg-white shadow-card ring-1 ring-black/[0.03] min-[941px]:sticky min-[941px]:top-0 min-[941px]:max-h-[calc(100dvh-120px)] min-[941px]:overflow-y-auto">
-          {!selected ? (
-            <div className="px-5 py-16 text-center">
-              <Lightbulb size={22} className="mx-auto mb-3 text-text-tertiary" />
-              <p className="m-0 text-body font-semibold">选择一条笔记，查看回答和复习进度</p>
-            </div>
-          ) : (
-            <KnowledgeDetail
-              item={selected}
-              claim={selected.claimId ? analysis?.claims.find((c) => c.id === selected.claimId) ?? null : null}
-              editing={editing}
-              draft={draft}
-              onDraftChange={setDraft}
-              onStartEdit={() => startEdit(selected)}
-              onSubmitEdit={() => submitEdit(selected)}
-              onCancelEdit={() => setEditing(false)}
-              onToggle={() => onToggle(selected.id)}
-              onDelete={() => handleDelete(selected)}
-              onRetest={(claim) => onRetest(claim)}
-            />
-          )}
-        </div>
+        {selected && !adding && <div className="overflow-hidden rounded-lg bg-white shadow-card ring-1 ring-black/[0.03] min-[941px]:sticky min-[941px]:top-0 min-[941px]:max-h-[calc(100dvh-120px)] min-[941px]:overflow-y-auto">
+          <KnowledgeDetail
+            key={selected.id}
+            item={selected}
+            claim={selected.claimId ? analysis?.claims.find((c) => c.id === selected.claimId) ?? null : null}
+            editing={!!edit}
+            draft={edit ?? selected}
+            onDraftChange={value => saveDraft(selected.id, value)}
+            onStartEdit={() => {
+              setSelectedId(selected.id)
+              saveDraft(selected.id, { title: selected.title, note: selected.note })
+            }}
+            onSubmitEdit={submitEdit}
+            onCancelEdit={() => discardDraft(selected.id)}
+            onToggle={() => onToggle(selected.id)}
+            onDelete={() => handleDelete(selected)}
+            onRetest={(claim) => onRetest(claim)}
+          />
+        </div>}
       </div>}
 
       </>}

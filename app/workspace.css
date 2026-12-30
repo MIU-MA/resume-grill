@@ -97,6 +97,22 @@
   .mail-workbench .mail-empty { justify-content: safe center; padding: 18px; }
   .workspace-start > svg, .mail-workbench .mail-empty > svg { width: 24px; height: 24px; padding: 12px; margin-bottom: 16px; }
 }
+@media (max-width: 767px) {
+  .mail-draft-table table { display: block; min-width: 0; }
+  .mail-draft-table :is(thead, tbody) { display: block; }
+  .mail-draft-table tr { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; }
+  .mail-draft-table thead th { width: auto; padding: 9px 0; }
+  .mail-draft-table thead th:first-child { text-align: center; }
+  .mail-draft-table thead th:nth-child(2) { grid-column: 2 / -1; }
+  .mail-draft-table thead th:nth-child(n+3) { display: none; }
+  .mail-draft-table tbody td { min-width: 0; padding: 4px 12px 4px 0; }
+  .mail-draft-table tbody td:first-child { padding: 12px 0; align-self: start; text-align: center; }
+  .mail-draft-table tbody td:nth-child(2), .mail-draft-table tbody td:nth-child(3) { grid-column: 2 / -1; }
+  .mail-draft-table tbody td:nth-child(4) { grid-column: 2; padding-bottom: 12px; }
+  .mail-draft-table tbody td:nth-child(5) { padding-bottom: 12px; }
+  .mail-draft-table tbody td:last-child button { min-width: 32px; min-height: 36px; }
+  .mail-draft-table tbody td:last-child svg { margin: auto; }
+}
 @media (max-height: 640px) {
   .mail-workbench > section:is([aria-label="职位清单"],[aria-label="投递记录"]), .resume-workbench { overflow-y: auto; }
   .jobs-browser .job-filters { max-height: 28dvh; overflow-y: auto; }

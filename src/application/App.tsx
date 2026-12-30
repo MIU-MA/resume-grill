@@ -106,7 +106,7 @@ function WorkspaceApp({ confirm, children }: { children?: ReactNode; confirm: (r
   ])
 
   const handleTabChange = (tab: Mode) => {
-    if (tab === mode) return
+    if (phase === 'workspace' && tab === mode) return
 
     if (tab === 'interview') {
       if (!selected) return

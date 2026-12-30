@@ -1,5 +1,6 @@
 'use client'
 
+import { resumeContentKey } from '@/lib/storage'
 import { stringArray, useSessionState } from '@/hooks/use-session-state'
 import { useEffect, useState } from 'react'
 import {
@@ -26,7 +27,9 @@ export function InterviewHistory({
 }: InterviewHistoryProps) {
   const [collapsed, setCollapsed] = useSessionState<string[]>(`interview-history:${scope}`, [], stringArray)
   const [retryIndex, setRetryIndex] = useState<number | null>(null)
-  const [revised, setRevised] = useSessionState(`interview-retry:${scope}`, '', (value): value is string => typeof value === 'string')
+  const [drafts, setDrafts] = useSessionState<Record<string, string>>(`interview-retry:${scope}`, {},
+    (value): value is Record<string, string> => !!value && typeof value === 'object' && !Array.isArray(value)
+      && Object.values(value).every(entry => typeof entry === 'string'))
   const [retryError, setRetryError] = useState('')
   useEffect(() => { setRetryIndex(null); setRetryError('') }, [scope])
 
@@ -35,6 +38,8 @@ export function InterviewHistory({
   }
 
   return <>{turns.length > 0 && <div className="mb-3 flex justify-end gap-4 text-label"><button onClick={() => setCollapsed([])}>展开全部</button><button onClick={() => setCollapsed(turns.map((_, index) => String(index)))}>收起全部</button></div>}{turns.map((turn, index) => {
+    const draftKey = `${index}:${resumeContentKey(turn.question)}`
+    const revised = drafts[draftKey] ?? turn.answer
     const expanded = !collapsed.includes(String(index))
     const answerNumber = turns
       .slice(0, index + 1)
@@ -87,8 +92,33 @@ export function InterviewHistory({
             </div>
             {turn.action === 'answer' && onRetry && <div className="mt-3 space-y-2">
               <span className="mr-3 text-meta text-text-tertiary">{turn.score !== undefined ? `本次 ${turn.score} 分` : ''}</span>
-              <button disabled={loading} onClick={() => { setRetryIndex(index); setRevised(turn.answer); setRetryError('') }}>重新回答这题</button>
-              {retryIndex === index && <><textarea aria-label={`重答第 ${index + 1} 题`} className="mail-input min-h-32" value={revised} maxLength={12000} disabled={loading} onChange={event => setRevised(event.target.value)} /><div className="flex gap-4"><button disabled={loading || !revised.trim()} onClick={async () => { try { await onRetry(index, revised); setRetryIndex(null); setRevised('') } catch (cause) { setRetryError(cause instanceof Error ? cause.message : '重答失败。') } }}>提交重答</button><button disabled={loading} onClick={() => setRetryIndex(null)}>取消</button></div>{retryError && <p role="alert">{retryError}</p>}</>}
+              {retryIndex !== index ? (
+                <button disabled={loading} onClick={() => { setRetryIndex(index); setRetryError('') }}>
+                  {draftKey in drafts ? '继续重答' : '重新回答这题'}
+                </button>
+              ) : <>
+                <textarea aria-label={`重答第 ${index + 1} 题`} className="mail-input min-h-32" value={revised}
+                  maxLength={12000} disabled={loading} onChange={event => {
+                    const value = event.target.value
+                    setDrafts(current => ({ ...current, [draftKey]: value }))
+                  }} />
+                <div className="flex gap-4">
+                  <button disabled={loading || !revised.trim()} onClick={async () => {
+                    setRetryError('')
+                    try {
+                      await onRetry(index, revised)
+                      setDrafts(current => {
+                        const next = { ...current }
+                        if (next[draftKey] === revised) delete next[draftKey]
+                        return next
+                      })
+                      setRetryIndex(null)
+                    } catch (cause) { setRetryError(cause instanceof Error ? cause.message : '重答失败。') }
+                  }}>提交重答</button>
+                  <button disabled={loading} onClick={() => setRetryIndex(null)}>收起重答</button>
+                </div>
+                {retryError && <p role="alert">{retryError}</p>}
+              </>}
               {!!turn.previousAttempts?.length && <details><summary>此前回答 · {turn.previousAttempts.length} 次</summary>{turn.previousAttempts.map((attempt, at) => <div key={at} className="my-2 border-l-2 border-line pl-3"><p className="whitespace-pre-wrap">{attempt.answer}</p><p>{attempt.score} 分 · {attempt.feedback}</p></div>)}</details>}
             </div>}
             {!strictMode &&

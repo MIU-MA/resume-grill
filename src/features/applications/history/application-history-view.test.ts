@@ -2,6 +2,7 @@
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { emptyApplicationProgress } from '@/domain/application-progress'
 import type { MailJob } from '@/domain/mail-schema'
 import { ApplicationHistoryView } from './ApplicationHistoryView'
 import { buildApplicationEntries } from './lib/application-entry'
@@ -69,4 +70,49 @@ it('发送失败时不会默认展示等待回复的进展表单，成功后才�
   expect(host.querySelector('[aria-label="投递记录详情"] select')).toBeNull()
   await render({ entries: buildApplicationEntries({ jobs: [{ ...mail, status: 'sent' }] }), selectedId: mail.id })
   expect(host.querySelector('[aria-label="投递记录详情"] select')).not.toBeNull()
+})
+
+it('日程筛选按时间排序，切换看板和打开记录保留条件，搜索覆盖进展备注', async () => {
+  const progress = {
+    a1: { ...emptyApplicationProgress(), followUpAt: '2020-02-04T13:00', note: '联系新负责人' },
+    w1: { ...emptyApplicationProgress(), followUpAt: '2020-02-03T09:00', nextAction: '补充作品集' },
+  }
+  await render({ progress })
+  const filter = host.querySelector<HTMLSelectElement>('[aria-label="按日程筛选"]')!
+  await act(async () => { filter.value = 'due'; filter.dispatchEvent(new Event('change', { bubbles: true })) })
+  const rows = host.querySelectorAll('[data-selected]')
+  expect(rows[0].textContent).toContain('官网公司')
+  expect(rows[0].textContent).toContain('跟进已到期')
+  expect(rows[0].textContent).toContain('补充作品集')
+  const search = host.querySelector<HTMLInputElement>('[aria-label="搜索投递记录"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '新负责人')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => host.querySelector<HTMLButtonElement>('.history-toggle')!.click())
+  const board = host.querySelector('[aria-label="投递漏斗看板"]')!
+  expect(board.textContent).toContain('手动公司')
+  expect(board.textContent).not.toContain('官网公司')
+  expect(board.textContent).toContain('跟进已到期')
+  await act(async () => board.querySelector('button')!.click())
+  expect(onSelect).toHaveBeenCalledWith('a1')
+  expect(filter.value).toBe('due')
+  expect(search.value).toBe('新负责人')
+  expect(host.querySelectorAll('[data-selected]')).toHaveLength(1)
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === '清除筛选')!.click())
+  expect(host.querySelectorAll('[data-selected]')).toHaveLength(2)
+})
+
+it('详情分别展示已有的岗位要求和附件，资料齐全时才可开始练习', async () => {
+  const onPrepare = vi.fn()
+  await render({ onPrepare, getMaterials: () => ({ jobDescription: '移动端兼容性', attachmentName: '' }) })
+  expect(host.textContent).toContain('移动端兼容性')
+  expect(host.textContent).toContain('还缺简历附件')
+  expect(host.textContent).not.toContain('按下一轮类型准备面试')
+  await render({ onPrepare, getMaterials: () => ({ jobDescription: '', attachmentName: '申请稿.docx' }) })
+  expect(host.textContent).toContain('申请稿.docx')
+  expect(host.textContent).toContain('还缺岗位要求')
+  await render({ onPrepare, getMaterials: () => ({ jobDescription: '移动端兼容性', attachmentName: '申请稿.docx' }) })
+  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '按下一轮类型准备面试')!.click())
+  expect(onPrepare).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }))
 })

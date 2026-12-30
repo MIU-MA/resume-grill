@@ -45,20 +45,22 @@ export function KnowledgeDetail({
         <div className="text-body font-bold">编辑笔记</div>
         <input
           autoFocus
+          aria-label="编辑笔记标题"
           value={draft.title}
           onChange={(e) => onDraftChange({ ...draft, title: e.target.value })}
           className="w-full rounded-lg border border-brand bg-white px-3 py-2 text-label font-medium text-text-primary focus:outline-none"
         />
         <textarea
+          aria-label="编辑笔记内容"
           value={draft.note}
           onChange={(e) => onDraftChange({ ...draft, note: e.target.value })}
           rows={4}
-          placeholder="备注（可选）…"
+          placeholder="写下你的回答或思路（选填）"
           className="w-full resize-y rounded-lg border border-line-strong bg-white px-3 py-2 text-label text-text-primary placeholder:text-text-tertiary focus:border-brand focus:outline-none"
         />
         <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" onClick={onCancelEdit}><X size={14} />取消</Button>
-          <Button variant="primary" onClick={onSubmitEdit}>保存</Button>
+          <Button variant="primary" disabled={!draft.title.trim()} onClick={onSubmitEdit}>保存</Button>
         </div>
       </div>
     )
@@ -79,18 +81,19 @@ export function KnowledgeDetail({
           </div>
           <h3 className="mt-2.5 m-0 text-section font-bold leading-snug text-text-primary">{item.title}</h3>
         </div>
-        <div ref={ref} className="relative flex-none">
+        <div ref={ref} className="relative flex flex-none items-center gap-1">
+          <button type="button" onClick={onStartEdit} className="flex h-8 items-center gap-1 px-2 text-label text-info hover:bg-surface-soft"><Pencil size={13} />编辑</button>
           <button
             type="button"
             onClick={toggle}
             className="grid size-8 place-items-center rounded-lg bg-transparent text-text-tertiary hover:bg-surface-hover hover:text-text-primary"
             aria-label="更多操作"
+            aria-expanded={open}
           >
             <MoreHorizontal size={16} />
           </button>
           {open && (
             <div className="absolute right-0 top-full z-20 mt-1 w-40 rounded-lg border border-line bg-white py-1 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
-              <MenuItem onClick={() => { onStartEdit(); close() }}><Pencil size={13} />编辑</MenuItem>
               {claim && (
                 <MenuItem onClick={() => { onRetest(claim); close() }}><RefreshCw size={13} />再练一次</MenuItem>
               )}
@@ -100,23 +103,20 @@ export function KnowledgeDetail({
         </div>
       </div>
 
-      <div className="mt-4 flex-1 space-y-1.5 overflow-y-auto">
-        {(item.detail || item.note) ? (
-          <p className="text-body leading-relaxed text-text-secondary whitespace-pre-wrap">
-            {item.detail || item.note}
-          </p>
-        ) : (
-          <p className="text-meta text-text-tertiary">还没有写笔记。</p>
-        )}
+      <div className="mt-4 flex-1 space-y-3 overflow-y-auto text-body leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+        {item.question && <div><h4 className="text-meta font-medium text-text-tertiary">复习问题</h4>
+          <p className="whitespace-pre-wrap">{item.question}</p></div>}
+        {item.detail && <div><h4 className="text-meta font-medium text-text-tertiary">参考内容</h4>
+          <p className="whitespace-pre-wrap">{item.detail}</p></div>}
+        <div><h4 className="text-meta font-medium text-text-tertiary">我的笔记</h4>
+          <p className="whitespace-pre-wrap">{item.note || '点「编辑」补充你的回答或思路。'}</p></div>
       </div>
 
       <div className="mt-4 border-t border-line pt-3.5">
         <Button variant={mastered ? 'secondary' : 'primary'} className="w-full" onClick={onToggle}>
           <Check size={15} />{mastered ? '标为待复习' : '标为已学会'}
         </Button>
-        {!claim && (
-          <p className="mt-2 text-center text-meta text-text-tertiary">手动添加的内容不关联简历要点。</p>
-        )}
+
       </div>
     </div>
   )

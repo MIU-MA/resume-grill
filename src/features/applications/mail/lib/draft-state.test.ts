@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mailDraftSchema, MAX_ATTACHMENT_BYTES } from '@/domain/mail-schema'
-import { applyCareerPage, draftIssues, draftPayload, markWebsiteApplication, preparationAttachment, selectedMailDrafts, updateDraft, validResumeAttachment, websiteLinks, type Draft } from './draft-state'
+import { applyCareerPage, draftIssues, draftPayload, manualListing, markWebsiteApplication, preparationAttachment, selectedMailDrafts, updateDraft, validResumeAttachment, websiteLinks, type Draft } from './draft-state'
 
 const sourceUrl = 'https://example.com/careers/frontend'
 const applyUrl = 'https://example.com/apply/frontend'
@@ -51,6 +51,27 @@ describe('投递清单状态', () => {
   it('不会因为缺少邮箱就把普通官网链接当作申请入口', () => {
     expect(websiteLinks(draft({ recipient: '' }))).toEqual([])
     expect(() => markWebsiteApplication(draft({ recipient: '' }), sourceUrl, 1)).toThrow()
+  })
+
+  it('没有申请表的收录职位只可手动登记原始页面，不能加入自动填表或邮件发送', () => {
+    const current = websiteDraft({ fromCatalog: true, extraction: { ...websiteDraft().extraction!, links: [] } })
+    expect(manualListing(current)).toBe(sourceUrl)
+    expect(websiteLinks(current)).toEqual([])
+    expect(selectedMailDrafts([current], [current.id])).toEqual([])
+    expect(markWebsiteApplication(current, sourceUrl, 123)).toMatchObject({ channel: 'website', applicationUrl: sourceUrl })
+    expect(() => markWebsiteApplication(current, applyUrl, 123)).toThrow()
+    expect(() => markWebsiteApplication({ ...current, role: '' }, sourceUrl, 123)).toThrow()
+    expect(() => markWebsiteApplication({ ...current, fromCatalog: false }, sourceUrl, 123)).toThrow()
+    expect(manualListing({ ...current, recipient: 'contact@example.com' })).toBeUndefined()
+    expect(manualListing({ ...current, sourceUrl: applyUrl })).toBeUndefined()
+    expect(manualListing(websiteDraft({ fromCatalog: true }))).toBeUndefined()
+  })
+
+  it('编辑链接时保留手动输入的岗位要求，并作废原页面的申请依据', () => {
+    const edited = updateDraft(websiteDraft({ fromCatalog: true }), { jobDescription: '手写补充要求' })
+    const changed = updateDraft(edited, { sourceUrl: applyUrl })
+    expect(changed).toMatchObject({ jobDescription: '手写补充要求', jobDescriptionEdited: true, fromCatalog: false })
+    expect(changed.extraction).toBeUndefined()
   })
 
   it('官网手动标记不产生 SMTP 状态，保留原草稿内容以供撤销', () => {

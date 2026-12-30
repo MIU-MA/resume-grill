@@ -24,7 +24,7 @@ import { saveWebsiteRecord } from '../history/lib/website-record-storage'
 import { parseContactList, planContactImports } from '../mail/lib/contact-import'
 import { websiteTargets } from '../website/lib/website-automation'
 import { careerUrlKey } from '../jobs/lib/pasted-career'
-import { applyCareerPage, draftIssues, markWebsiteApplication, preparationAttachment, selectedMailDrafts, updateDraft, validResumeAttachment, websiteLinks, type Draft, type DraftField, type SavedJobPreparation } from '../mail/lib/draft-state'
+import { applyCareerPage, draftIssues, markWebsiteApplication, preparationAttachment, selectedMailDrafts, updateDraft, validResumeAttachment, hasWebsiteOption, type Draft, type DraftField, type SavedJobPreparation } from '../mail/lib/draft-state'
 import { buildApplicationEntries, type ApplicationEntry } from '../history/lib/application-entry'
 import type { ManualApplication } from '@/domain/application-record'
 import type { ApplicationRecordValues } from '../history/ApplicationRecordDialog'
@@ -213,7 +213,7 @@ export function useMailWorkbench({ mode, onNavigate, onPrepare }: Args) {
   }
   const selectItem = (item: Draft) => {
     setSelectedId(item.id)
-    const website = websiteLinks(item).length > 0
+    const website = hasWebsiteOption(item)
     const issue = draftIssues(item).find(value => !website || ['company', 'role', 'sourceUrl'].includes(value.field))
     setFocusRequest(issue ? { field: issue.field, time: Date.now() } : null)
   }
@@ -303,9 +303,9 @@ export function useMailWorkbench({ mode, onNavigate, onPrepare }: Args) {
       } finally { setBusy(false) }
     },
   }
-  const addCareerPage = (result: CareerPage) => {
+  const addCareerPage = (result: CareerPage, fromCatalog = false) => {
     const id = crypto.randomUUID()
-    const draft: Draft = { id, company: result.company ?? '', role: result.role || defaults.role, sourceUrl: result.url, recipient: result.recommendedEmail ?? '', subject: '', body: '', sourceConfirmed: false, automatic: true, extraction: result, jobDescription: result.jobDescription ?? '' }
+    const draft: Draft = { id, fromCatalog, company: result.company ?? '', role: result.role || defaults.role, sourceUrl: result.url, recipient: result.recommendedEmail ?? '', subject: '', body: '', sourceConfirmed: false, automatic: true, extraction: result, jobDescription: result.jobDescription ?? '' }
     setDrafts(items => items.length >= 20 || items.some(item => { try { return careerUrlKey(item.sourceUrl) === careerUrlKey(result.url) && item.role === draft.role } catch { return false } }) ? items : [...items, draft])
     setSelectedDraftIds(items => [...items, id]); setSelectedId(id); setFocusRequest(null); setError('')
   }
@@ -323,9 +323,12 @@ export function useMailWorkbench({ mode, onNavigate, onPrepare }: Args) {
   }
   const entryPreparation = (entry: ApplicationEntry) => {
     const submission = tracking.tracker.submissions[entry.id], saved = preparationByJob[entry.id]
-    return { jobDescription: submission?.jobDescription || saved?.jobDescription || '', attachment: submission?.attachment ?? saved?.attachment, attachmentSource: submission ? undefined : saved?.attachmentSource }
+    return { jobDescription: submission?.jobDescription ?? saved?.jobDescription ?? entry.website?.jobDescription ?? '', attachment: submission?.attachment ?? saved?.attachment, attachmentSource: submission ? undefined : saved?.attachmentSource }
   }
-  const canPrepareEntry = (entry: ApplicationEntry) => { const value = entryPreparation(entry); return !!value.jobDescription.trim() && validResumeAttachment(value.attachment) }
+  const entryMaterials = (entry: ApplicationEntry) => {
+    const { jobDescription, attachment } = entryPreparation(entry)
+    return { jobDescription: jobDescription.trim(), attachmentName: validResumeAttachment(attachment) ? attachment.name : '' }
+  }
   const prepareEntry = async (entry: ApplicationEntry) => {
     const value = entryPreparation(entry)
     if (!value.jobDescription.trim() || !validResumeAttachment(value.attachment)) throw new Error('这条记录没有关联的岗位要求或简历附件，请在待投递清单补齐后准备面试。')
@@ -414,6 +417,6 @@ export function useMailWorkbench({ mode, onNavigate, onPrepare }: Args) {
     attachmentLabel, run, updateById, update, prepareJob, addDraft, importContacts,
     removeDraft, preparePreview, previewQuickMail, jobAction, openDraft, markApplied,
     deleteEntry, saveRecord, assistantTools, addCareerPage, returnWebsiteToDrafts,
-    chooseFile, extractSelected, applyTailoring, saveDefaults, sendPreview, editPreview, canPrepareEntry, prepareEntry,
+    chooseFile, extractSelected, applyTailoring, saveDefaults, sendPreview, editPreview, entryMaterials, prepareEntry,
   }
 }

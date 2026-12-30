@@ -9,9 +9,9 @@ import { ApplicationProgressEditor } from './ApplicationProgressEditor'
 import { MailJobDetails } from '../mail/MailJobDetails'
 import { MAIL_STATUS_TONES, savedDate, savedDay, safeLink } from '../mail/lib/mail-presentation'
 
-export function ApplicationEntryDetail({ entry, progress, disabled, onEdit, onDelete, onSaveProgress, onMailAction, onReturnToDrafts, onPrepare, canPrepare }: {
+export function ApplicationEntryDetail({ entry, progress, disabled, onEdit, onDelete, onSaveProgress, onMailAction, onReturnToDrafts, onPrepare, materials }: {
   onPrepare?: () => void
-  canPrepare?: boolean
+  materials?: { jobDescription: string; attachmentName: string }
   entry: ApplicationEntry
   progress?: ApplicationProgress
   disabled: boolean
@@ -24,7 +24,6 @@ export function ApplicationEntryDetail({ entry, progress, disabled, onEdit, onDe
   const status = applicationEntryStatus(entry, progress)
   const link = entry.sourceUrl ? safeLink(entry.sourceUrl) : undefined
   return <article className="space-y-5 p-5 text-body" aria-label="投递记录详情">
-    {onPrepare && <div className="space-y-2"><Button disabled={disabled || !canPrepare} onClick={onPrepare}>按下一轮类型准备面试</Button>{!canPrepare && <p className="text-meta text-text-tertiary">这条记录尚无关联的 JD 或简历附件。</p>}</div>}
     <header className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -51,6 +50,17 @@ export function ApplicationEntryDetail({ entry, progress, disabled, onEdit, onDe
       {entry.kind === 'manual' && entry.manual?.note && <><dt className="text-text-tertiary">备注</dt><dd className="m-0 whitespace-pre-wrap break-words leading-relaxed">{entry.manual.note}</dd></>}
     </dl>
 
+    {materials && <section className="space-y-2" aria-label="面试准备资料">
+      {materials.jobDescription && <details key={entry.id}>
+        <summary className="cursor-pointer font-medium">查看已保存的岗位要求</summary>
+        <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words bg-surface-soft p-3 leading-relaxed">{materials.jobDescription}</p>
+      </details>}
+      {materials.attachmentName && <p className="break-all text-label">简历附件 · {materials.attachmentName}</p>}
+      {materials.jobDescription && materials.attachmentName
+        ? onPrepare && <Button disabled={disabled} onClick={onPrepare}>按下一轮类型准备面试</Button>
+        : <p className="text-label text-text-secondary">按岗位准备面试还缺{materials.jobDescription ? '简历附件' : materials.attachmentName ? '岗位要求' : '岗位要求和简历附件'}。</p>}
+    </section>}
+
     {entry.kind === 'mail' && entry.mail && <MailJobDetails embedded heading={false} job={entry.mail} disabled={disabled} onAction={action => onMailAction(entry.mail!, action)} preparation={null} />}
 
     {entry.kind === 'website' && <section className="border border-line bg-surface-soft p-4">
@@ -59,7 +69,7 @@ export function ApplicationEntryDetail({ entry, progress, disabled, onEdit, onDe
     </section>}
 
     {entry.kind !== 'mail' || entry.mail?.status === 'sent' || progress
-      ? <ApplicationProgressEditor key={entry.id} value={progress} disabled={disabled} onSave={onSaveProgress} />
+      ? <ApplicationProgressEditor key={entry.id} entryId={entry.id} value={progress} disabled={disabled} onSave={onSaveProgress} />
       : <p className="text-label leading-relaxed text-text-tertiary">邮件发出后，可以在这里记录回复和面试进展。</p>}
   </article>
 }

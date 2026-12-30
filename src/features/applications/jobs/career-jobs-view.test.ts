@@ -19,6 +19,7 @@ let host: HTMLDivElement, root: Root
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   sessionStorage.clear()
+  localStorage.clear()
   state.store = recordCareerDiscovery(emptyCareerJobs(), { company: '示例公司', url: 'https://example.com/jobs', discovery: { pagesRead: 1, notes: [], pages: [page], links: [{ url: 'https://example.com/jobs/2', label: '后端工程师', kind: 'job', sourceUrl: 'https://example.com/jobs' }] } })
   state.readSite.mockReset(); state.readPage.mockReset(); state.setError.mockReset(); onImported.mockReset()
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
@@ -73,4 +74,47 @@ it('主列表只展示已读取岗位，读取官网放在独立弹窗里', asyn
   await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent?.includes('读取官网'))!.click())
   expect(host.textContent).toContain('读取招聘官网')
   expect(host.textContent).toContain('不会投递或填写表单')
+})
+
+it('未连接时能添加现有岗位和原始链接，不发起官网读取', async () => {
+  await render(false)
+  for (const role of ['前端工程师', '后端工程师']) {
+    await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="加入 ${role}"]`)!.click())
+  }
+  expect(state.readPage).not.toHaveBeenCalled()
+  expect(onImported).toHaveBeenNthCalledWith(1, expect.objectContaining({ role: '前端工程师', recommendedEmail: 'hr@example.com' }))
+  expect(onImported).toHaveBeenNthCalledWith(2, expect.objectContaining({ company: '示例公司', role: '后端工程师', url: 'https://example.com/jobs/2', emails: [] }))
+})
+
+it('组合关键词搜索，收藏不占用申请名额，目录更新后仍可找到原链接', async () => {
+  await render(false)
+  const search = host.querySelector<HTMLInputElement>('input[aria-label="筛选岗位"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '工程师  示例公司 前端')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(host.textContent).toContain('前端工程师')
+  expect(host.textContent).not.toContain('后端工程师')
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="收藏 示例公司 前端工程师"]')!.click())
+  expect(onImported).not.toHaveBeenCalled()
+  expect(localStorage.getItem('resume-grill:job-bookmarks:v1')).not.toContain('hr@example.com')
+  await act(async () => [...host.querySelectorAll('button')].find(btn => btn.textContent === '清除筛选')!.click())
+  await act(async () => [...host.querySelectorAll('button')].find(btn => btn.textContent === '已收藏 1')!.click())
+  expect(host.textContent).not.toContain('后端工程师')
+  await act(async () => root.render(null))
+  state.store = emptyCareerJobs()
+  await render(false)
+  expect(host.textContent).toContain('前端工程师')
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="取消收藏 示例公司 前端工程师"]')!.click())
+  expect(host.textContent).toContain('已收藏 0')
+})
+
+it('收藏写入失败时提示重试，不显示虚假的已收藏状态', async () => {
+  await render(false)
+  const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('storage full') })
+  try {
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="收藏 示例公司 前端工程师"]')!.click())
+    expect(host.textContent).toContain('收藏更新失败')
+    expect(host.textContent).toContain('已收藏 0')
+  } finally { save.mockRestore() }
 })

@@ -47,11 +47,17 @@ it('从已投递记录准备面试使用当时附件与 JD，并带入下一轮�
   const file = new File(['snapshot'], 'sent.txt')
   state.tracker.submissions[record.id] = { attachment: file, jobDescription: '当时的岗位要求', at: 1, channel: 'website' }
   state.tracker.progress[record.id] = { interviewKind: 'architecture' } as ApplicationTracker['progress'][string]
-  expect(hook.canPrepareEntry(entry())).toBe(true)
+  expect(hook.entryMaterials(entry())).toEqual({ jobDescription: '当时的岗位要求', attachmentName: 'sent.txt' })
   await act(async () => hook.prepareEntry(entry()))
   expect(state.prepare).toHaveBeenCalledWith(expect.objectContaining({ attachment: file, job: expect.objectContaining({ jobDescription: '当时的岗位要求', interviewKind: 'architecture' }) }), 'interview')
   delete state.tracker.submissions[record.id]
   await expect(hook.prepareEntry(entry())).rejects.toThrow('没有关联')
+})
+it('投递资料优先展示当时保存的岗位要求，旧记录仍可从官网条目恢复', () => {
+  const old = buildApplicationEntries({ websites: [{ ...record, jobDescription: '官网要求' }] })[0]
+  expect(hook.entryMaterials(old)).toEqual({ jobDescription: '官网要求', attachmentName: '' })
+  state.tracker.submissions[record.id] = { jobDescription: '  申请时的补充  ', at: 1, channel: 'website' }
+  expect(hook.entryMaterials(old)).toEqual({ jobDescription: '申请时的补充', attachmentName: '' })
 })
 it('修改公司和日期保留申请入口，主动清空岗位链接可以保存', async () => {
   await act(async () => hook.setRecordDialog({ mode: 'edit', entry: entry() }))

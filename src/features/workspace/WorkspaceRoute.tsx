@@ -25,7 +25,7 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
   const renderWorkspace = () => {
     if (mode === 'boss') return <ReviewWorkspace mode="boss" header={<><h1 className="text-section font-semibold">BOSS 投递</h1><span className="ml-auto text-label text-text-secondary">逐条核对后再投递</span></>} badges={sidebarBadges} onNavigate={handleTabChange} onHome={() => push('upload')} envConfigured={workspace.envConfigured} clientConfigured={workspace.clientConfigured} onClientChanged={workspace.refreshClientLlm}><BossWorkbench /></ReviewWorkspace>
     if (mode === 'knowledge') return <ReviewWorkspace mode="knowledge" header={<h1>待复习</h1>} badges={sidebarBadges} onNavigate={handleTabChange} onHome={() => push('upload')} envConfigured={workspace.envConfigured} clientConfigured={workspace.clientConfigured} onClientChanged={workspace.refreshClientLlm}><div className="study-room h-full overflow-auto">{workspace.knowledgeReady ? <KnowledgeView analysis={workspace.analysis ?? undefined} knowledgeItems={workspace.knowledgeItems} onToggle={knowledgeActions.toggleMastered} onDelete={knowledgeActions.removeItem} onRestore={knowledgeActions.restoreItem} onUpdate={knowledgeActions.updateItem} onAdd={knowledgeActions.addItem} onRetest={actions.retestClaim} /> : <WorkspaceLoading />}</div></ReviewWorkspace>
-    if (mode === 'diagnosis') return <ResumeCheckWorkspace badges={sidebarBadges} envConfigured={workspace.envConfigured} clientConfigured={workspace.clientConfigured} onClientChanged={workspace.refreshClientLlm} onHome={() => push('upload')} onNavigate={tab => workspace.analysis || ['boss', 'diagnosis', 'jobs', 'applications', 'careers', 'application-history', 'knowledge'].includes(tab) ? handleTabChange(tab) : push('upload')} onPractice={async (document, review) => {
+    if (mode === 'diagnosis') return <ResumeCheckWorkspace badges={sidebarBadges} envConfigured={workspace.envConfigured} clientConfigured={workspace.clientConfigured} onClientChanged={workspace.refreshClientLlm} onHome={() => push('upload')} onNavigate={handleTabChange} onPractice={async (document, review) => {
       if (!await canSwitchResume()) return
       interview.reset(); restoredRef.current = false
       await analysis.handleConfirmText(review, document.sourceFile, document)
@@ -33,7 +33,7 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
 
     if (workspace.recovering) return <WorkspaceLoading />
 
-    if (mode === 'jobs' || mode === 'applications' || mode === 'careers' || mode === 'application-history') return <MailWorkbench mode={mode} badges={sidebarBadges} renderAssistant={tools => <JobAssistant tools={tools} envConfigured={workspace.envConfigured} />} onNavigate={tab => workspace.analysis || ['boss', 'diagnosis', 'jobs', 'applications', 'careers', 'application-history', 'knowledge'].includes(tab) ? handleTabChange(tab) : push('upload')} onHome={() => push('upload')} onOpenRecord={async record => {
+    if (mode === 'jobs' || mode === 'applications' || mode === 'careers' || mode === 'application-history') return <MailWorkbench mode={mode} badges={sidebarBadges} renderAssistant={tools => <JobAssistant tools={tools} envConfigured={workspace.envConfigured} />} onNavigate={handleTabChange} onHome={() => push('upload')} onOpenRecord={async record => {
       if (!await canSwitchResume()) return
       interview.reset(); restoredRef.current = false; analysis.openSavedRecord(record)
     }} onPrepare={async (request, intent) => {
@@ -45,7 +45,7 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
     }} />
 
     if (phase === 'workspace' && !workspace.analysis && ['audit', 'interview', 'report', 'knowledge'].includes(mode)) {
-    return <NoResumeWorkspace mode={mode} badges={sidebarBadges} onNavigate={tab => workspace.analysis || ['boss', 'diagnosis', 'jobs', 'applications', 'careers', 'application-history', 'knowledge'].includes(tab) ? handleTabChange(tab) : push('upload')} onHome={() => push('upload')} />
+    return <NoResumeWorkspace mode={mode} badges={sidebarBadges} onNavigate={handleTabChange} onHome={() => push('upload')} />
   }
 
   if (phase === 'upload' || phase === 'review' || !workspace.analysis || !selected || !stats) {

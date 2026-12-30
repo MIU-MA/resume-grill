@@ -1,8 +1,7 @@
 import { get, set } from 'idb-keyval'
 import { sourceUrlSchema, type MailSender } from '@/domain/mail-schema'
 import { PROFILE_LABELS, profileSchema, websiteBatchSchema, type WebsiteProfile } from '@/domain/website-automation'
-import type { Draft } from '../../mail/lib/draft-state'
-import { validResumeAttachment } from '../../mail/lib/draft-state'
+import { validResumeAttachment, websiteLinks, type Draft } from '../../mail/lib/draft-state'
 import { encodeAttachment } from '../../mail/lib/mail-attachment'
 import type { WebsiteExperience } from '@/domain/website-experience'
 import { requestWebsiteExtension, type ExtensionConnectionOptions } from './website-extension-connection'
@@ -29,9 +28,11 @@ export function seedWebsiteProfile(text: string, sender?: MailSender | null): We
   return profileSchema.parse(profile)
 }
 export function websiteTargets(drafts: Draft[]) {
-  return drafts.filter(draft => !draft.recipient.trim() && sourceUrlSchema.safeParse(draft.sourceUrl).success && draft.company.trim() && draft.role.trim()).map(draft => {
-    const links = draft.extraction?.url === draft.sourceUrl ? (draft.extraction.links ?? []).filter(link => link.kind === 'apply' && sourceUrlSchema.safeParse(link.url).success) : []
-    return { draft, links, url: links.length === 1 ? links[0].url : links.length ? '' : draft.sourceUrl }
+  return drafts.filter(draft => !draft.recipient.trim() && sourceUrlSchema.safeParse(draft.sourceUrl).success && draft.company.trim() && draft.role.trim()).flatMap(draft => {
+    const links = websiteLinks(draft)
+    // A saved listing isn't necessarily an application form.
+    if (draft.fromCatalog && !links.length) return []
+    return [{ draft, links, url: links.length === 1 ? links[0].url : links.length ? '' : draft.sourceUrl }]
   })
 }
 export async function makeWebsiteBatch(drafts: Draft[], urls: Record<string, string>, profile: WebsiteProfile, file: File | null, experiences?: WebsiteExperience[]) {

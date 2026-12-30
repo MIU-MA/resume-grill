@@ -8,6 +8,8 @@ import {
 } from '@/features/knowledge/knowledge-meta'
 
 type KnowledgeToolbarProps = {
+  query: string
+  onQueryChange: (query: string) => void
   status: KnowledgeStatusFilter
   source: KnowledgeSourceFilter
   sort: KnowledgeSort
@@ -17,6 +19,8 @@ type KnowledgeToolbarProps = {
 }
 
 export function KnowledgeToolbar({
+  query,
+  onQueryChange,
   status,
   source,
   sort,
@@ -26,6 +30,8 @@ export function KnowledgeToolbar({
 }: KnowledgeToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-white px-3 py-2.5 shadow-card">
+      <input type="search" aria-label="搜索复习笔记" value={query} onChange={event => onQueryChange(event.target.value)}
+        placeholder="搜索标题、问题或笔记内容" className="h-9 w-full border border-line bg-white px-3 text-label sm:w-56" />
       <FilterGroup label="状态">
         {KNOWLEDGE_STATUS_FILTERS.map(({ value, label }) => (
           <FilterPill
@@ -84,6 +90,7 @@ function FilterPill({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-md px-2 py-1 text-label font-medium transition-colors ${
         active

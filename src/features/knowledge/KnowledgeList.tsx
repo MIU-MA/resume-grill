@@ -5,12 +5,16 @@ import { KNOWLEDGE_SOURCE_META } from '@/features/knowledge/knowledge-meta'
 type KnowledgeListProps = {
   items: KnowledgeItem[]
   selectedId: string | null
+  drafts: string[]
+  onReset: () => void
   onSelect: (id: string) => void
 }
 
 export function KnowledgeList({
   items,
   selectedId,
+  drafts,
+  onReset,
   onSelect,
 }: KnowledgeListProps) {
   return (
@@ -25,9 +29,7 @@ export function KnowledgeList({
           <p className="m-0 text-body font-semibold text-text-primary">
             没有符合条件的笔记
           </p>
-          <p className="mt-1.5 text-meta text-text-tertiary">
-            切换到「全部」，或换一个笔记来源。
-          </p>
+          <button type="button" className="mt-2 text-label text-info hover:underline" onClick={onReset}>查看全部笔记</button>
         </div>
       ) : (
         <div className="divide-y divide-line">
@@ -39,6 +41,7 @@ export function KnowledgeList({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelect(item.id)}
                 className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
                   active ? 'bg-brand-soft' : 'hover:bg-surface-soft'
@@ -55,6 +58,7 @@ export function KnowledgeList({
                     >
                       {meta.label}
                     </span>
+                    {drafts.includes(item.id) && <span className="text-meta text-warning">编辑中</span>}
                     {learned && (
                       <span className="inline-flex items-center gap-0.5 text-label font-semibold text-success">
                         <Check size={10} />已学会

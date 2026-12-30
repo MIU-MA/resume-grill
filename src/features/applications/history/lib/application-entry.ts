@@ -88,6 +88,7 @@ export function applicationEntryTitle(entry: ApplicationEntry) {
   return [entry.company, entry.role].filter(Boolean).join(' / ') || entry.contact || '未命名投递'
 }
 
-export function applicationEntrySearchText(entry: ApplicationEntry) {
-  return [entry.company, entry.role, entry.contact, entry.sourceUrl, applicationEntryChannel(entry)].join(' ').toLowerCase()
+export function applicationEntrySearchText(entry: ApplicationEntry, progress?: ApplicationProgress) {
+  return [entry.company, entry.role, entry.contact, entry.sourceUrl, applicationEntryChannel(entry),
+    entry.manual?.note, progress?.contact, progress?.note, progress?.nextAction].filter(Boolean).join(' ').toLowerCase()
 }

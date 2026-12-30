@@ -17,6 +17,18 @@ describe('工作台与官网填写交接', () => {
     const kept = draft()
     expect(websiteTargets([kept, draft({ recipient: 'jobs@example.com' }), draft({ company: '' }), draft({ sourceUrl: 'javascript:alert(1)' })]).map(item => item.draft.id)).toEqual([kept.id])
   })
+  it('收录职位有明确的申请入口才可批量填写，混合勾选时跳过仅手动登记的职位', async () => {
+    const manual = draft({ fromCatalog: true })
+    const original = { url: manual.sourceUrl, company: manual.company, role: manual.role, title: '', notes: [], emails: [], recommendedEmail: '' }
+    manual.extraction = original
+    const url = 'https://example.com/apply'
+    const form = draft({ fromCatalog: true, extraction: { ...original, links: [{ kind: 'apply', label: '申请', url, sourceUrl: manual.sourceUrl }] } })
+    const file = new File(['简历'], 'resume.txt')
+    expect(websiteTargets([manual, form]).map(item => item.url)).toEqual([url])
+    await expect(makeWebsiteBatch([manual], { [manual.id]: manual.sourceUrl }, {}, file)).rejects.toThrow('先勾选')
+    const batch = await makeWebsiteBatch([manual, form], {}, {}, file)
+    expect(batch.jobs.map(job => job.id)).toEqual([form.id])
+  })
   it('多入口要求用户选择，不默取第一条；只允许原招聘页给出的入口', async () => {
     const item = draft(); item.extraction = { url: item.sourceUrl, company: item.company, role: item.role, title: '', notes: [], emails: [], recommendedEmail: '', links: ['a', 'b'].map(suffix => ({ kind: 'apply', label: suffix, sourceUrl: item.sourceUrl, url: `https://example.com/apply/${suffix}` })) }
     const file = new File(['简历'], 'resume.txt')

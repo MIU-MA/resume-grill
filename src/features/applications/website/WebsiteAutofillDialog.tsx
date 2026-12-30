@@ -104,7 +104,7 @@ export function WebsiteAutofillDialog({ drafts, attachment, resumeId, sender, in
         <p className="mb-0 mt-1 text-text-tertiary">PDF、DOCX 或 TXT，最大 5 MB。</p>
         <div className="mt-3 border-t border-line pt-3"><strong className="font-medium">官网岗位入口 · 必选 · 已选 {targets.length} 个</strong>
           {!targets.length && <p className="mb-0 text-warning">返回投递清单，勾选有公司、职位和 HTTPS 招聘链接的官网岗位。已填写收件邮箱的条目走邮件投递。</p>}
-          {drafts.length > targets.length && <p className="text-text-tertiary">另有 {drafts.length - targets.length} 条是邮箱岗位或缺少公司、职位、有效官网链接，未加入本批。</p>}
+          {drafts.length > targets.length && <p className="text-text-tertiary">另有 {drafts.length - targets.length} 条需手动申请、使用邮箱投递或补充信息，已跳过。</p>}
           {targets.map(({ draft, links, url }) => <div key={draft.id} className="mt-2 border-t border-line pt-2"><span>{draft.company} / {draft.role}</span>{links.length > 1 ? <label className="mail-label mt-1">申请入口 · 必选<select className="mail-input mt-1" required disabled={busy} aria-label={`${draft.company} 申请入口`} value={urls[draft.id] ?? ''} onChange={event => setUrls(current => ({ ...current, [draft.id]: event.target.value }))}><option value="">请选择具体申请入口</option>{links.map(link => <option key={link.url} value={link.url}>{link.label || link.url}</option>)}</select></label> : <span className="ml-2 break-all text-text-tertiary">{new URL(url).hostname}{!links.length ? ' · 尚未识别具体表单，请在官网进入申请页后继续' : ''}</span>}</div>)}
         </div>
       </section>

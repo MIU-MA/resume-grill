@@ -55,7 +55,7 @@ export function JobDossier({ id, title, sourceUrl, preparation, submission, prog
         {preparation?.attachment && preparation.attachment !== submission?.attachment && <section className="border-t border-line pt-4"><h3 className="mb-2 mt-0 text-label text-text-secondary">当前准备使用的简历</h3><button className="underline" onClick={() => download(preparation.attachment!)}>{preparation.attachment.name}</button></section>}
         {delivery}
       </div>}
-      {tab === 'progress' && <ApplicationProgressEditor key={id} value={progress} disabled={disabled} onSave={onSave} />}
+      {tab === 'progress' && <ApplicationProgressEditor key={id} entryId={id} value={progress} disabled={disabled} onSave={onSave} />}
       {tab === 'interviews' && <div className="space-y-7">
         <section><h3 className="mb-3 mt-0 text-section font-medium">岗位练习</h3>{loadError && <p role="alert">{loadError}</p>}
           {!loadError && !records.length && <p className="text-text-secondary">还没有这个岗位的练习记录。在“岗位要求”中点击“准备面试”即可开始。</p>}
