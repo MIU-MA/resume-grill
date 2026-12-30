@@ -60,6 +60,7 @@ type ResumeImportViewProps = {
   savedDocuments: ResumeDocument[]
   onOpenDocument: (document: ResumeDocument) => void | Promise<void>
   onCreated: (document: ResumeDocument, warning?: string) => Promise<void>
+  onDocumentChanged: (document: ResumeDocument) => void
   onDeleteDocument: (id: string) => Promise<void>
   savedRecords: SavedRecord[]
   loadingRecords: boolean
@@ -67,7 +68,7 @@ type ResumeImportViewProps = {
   onDeleteSaved: (id: string) => Promise<void>
 }
 
-export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtracted, envConfigured, clientConfigured, onClientChanged, savedRecords, savedDocuments, onOpenDocument, onCreated, onDeleteDocument, loadingRecords, onOpenSaved, onDeleteSaved }: ResumeImportViewProps) {
+export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtracted, envConfigured, clientConfigured, onClientChanged, savedRecords, savedDocuments, onOpenDocument, onCreated, onDocumentChanged, onDeleteDocument, loadingRecords, onOpenSaved, onDeleteSaved }: ResumeImportViewProps) {
   const [template, setTemplate] = useState<ResumeTemplateId | null>(null)
   const [unfinished, setUnfinished] = useState<ResumeTemplateId | null>(null)
   useEffect(() => {
@@ -152,7 +153,7 @@ export function ResumeImportView({ onNavigate, badges, analyzing, error, onExtra
                 <h2>我的简历 <span>{entryCount} 份</span></h2>
                 {start}
               </div>
-              <ResumeLibraryList records={savedRecords} documents={savedDocuments} onOpenRecord={onOpenSaved} onOpenDocument={onOpenDocument} onDeleteRecord={onDeleteSaved} onDeleteDocument={onDeleteDocument} />
+              <ResumeLibraryList onDocumentChanged={onDocumentChanged} records={savedRecords} documents={savedDocuments} onOpenRecord={onOpenSaved} onOpenDocument={onOpenDocument} onDeleteRecord={onDeleteSaved} onDeleteDocument={onDeleteDocument} />
             </section>
           : <section className="library-start">
               <div>

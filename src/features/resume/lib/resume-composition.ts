@@ -1,3 +1,4 @@
+import type { ResumeStyle } from '@/domain/resume-style'
 import { set } from 'idb-keyval'
 import type { ResumeComposition } from '@/domain/resume-composition'
 import { composeResumeText } from '@/domain/resume-composition'
@@ -35,16 +36,16 @@ export async function loadResumeComposition(source = ''): Promise<ResumeComposit
   return { profile, experiences, summary: content(['profile']), skills: content(['skills']), extra }
 }
 
-export async function createComposedResume(value: ResumeComposition, template: ResumeTemplateId, photo?: ResumePhoto | null): Promise<{ document: ResumeDocument; reuseWarning?: string }> {
+export async function createComposedResume(value: ResumeComposition, template: ResumeTemplateId, photo?: ResumePhoto | null, style?: ResumeStyle): Promise<{ document: ResumeDocument; reuseWarning?: string }> {
   const text = composeResumeText(value)
   const name = `${Array.from(value.profile.name?.trim() || '我的').filter(character => character.codePointAt(0)! >= 32).join('').replace(/[<>:"/\\|?*]/g, '')}-简历.pdf`
-  const pdf = await createResumePdf(text, name, undefined, template, photo)
+  const pdf = await createResumePdf(text, name, undefined, template, photo, style)
   const file = new File([await pdf.file.arrayBuffer()], name, { type: 'application/pdf' })
   const now = Date.now()
   const document: ResumeDocument = {
     id: `resume-document:composed:${crypto.randomUUID()}`, sourceFile: name, demo: false,
     extracted: { text, charCount: text.length, pageCount: pdf.pageCount }, originalFile: file, originalFileUpdatedAt: now,
-    pdfTemplate: template, photo: photo ?? undefined,
+    pdfTemplate: template, pdfStyle: pdf.style, photo: photo ?? undefined,
     review: { rawText: text, analysisGoal: 'overall', jobDescription: '', reviewedCandidates: extractResumeClaimCandidates(text) }, updatedAt: now,
   }
   // Store the file first; a profile write failure must not discard a generated resume.

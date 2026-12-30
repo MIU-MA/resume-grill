@@ -1,6 +1,7 @@
 import type { ResumeTemplateId } from '@/domain/resume-template'
 import type { ResumePhoto } from '@/domain/resume-photo'
-export type ResumeRevisionDraft = { baseText: string; text: string; template?: ResumeTemplateId; photo?: ResumePhoto | null }
+import type { ResumeStyle } from '@/domain/resume-style'
+export type ResumeRevisionDraft = { baseText: string; text: string; template?: ResumeTemplateId; style?: ResumeStyle; photo?: ResumePhoto | null }
 export type RevisionTarget = { start: number; end: number; line: number; text: string }
 
 /** Match quotations without guessing missing words; whitespace from PDF extraction may differ. */

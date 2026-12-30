@@ -18,13 +18,19 @@ export async function readResumePhoto(file: File): Promise<ResumePhoto> {
 }
 
 export type PdfPhotoBox = { left: number; width: number; height: number; textLeft: number; textWidth: number; bottom: number }
-export async function drawResumePhoto(document: PDFDocument, page: PDFPage, photo?: ResumePhoto | null): Promise<PdfPhotoBox | undefined> {
+export function resumePhotoBox(photo: ResumePhoto, pageWidth: number, margin: number): PdfPhotoBox {
+  const width = 62, height = 83, gap = 18
+  const left = photo.position === 'left' ? margin : pageWidth - margin - width
+  return { left, width, height, textLeft: photo.position === 'left' ? margin + width + gap : margin, textWidth: pageWidth - margin * 2 - width - gap, bottom: margin + height }
+}
+
+export async function drawResumePhoto(document: PDFDocument, page: PDFPage, photo?: ResumePhoto | null, margin = 42): Promise<PdfPhotoBox | undefined> {
   if (!photo) return
   if (!/^data:image\/(?:jpeg|png);base64,[A-Za-z\d+/=]+$/.test(photo.dataUrl) || photo.dataUrl.length > 2500000) throw new Error('照片数据无效，请重新上传。')
   const image = photo.dataUrl.startsWith('data:image/png') ? await document.embedPng(photo.dataUrl) : await document.embedJpg(photo.dataUrl)
-  const margin = 42, width = 62, height = 83, gap = 18
-  const left = photo.position === 'left' ? margin : page.getWidth() - margin - width
+  const box = resumePhotoBox(photo, page.getWidth(), margin)
+  const { left, width, height } = box
   const fitted = image.scaleToFit(width, height)
   page.drawImage(image, { x: left + (width - fitted.width) / 2, y: page.getHeight() - margin - height + (height - fitted.height) / 2, ...fitted })
-  return { left, width, height, textLeft: photo.position === 'left' ? margin + width + gap : margin, textWidth: page.getWidth() - margin * 2 - width - gap, bottom: margin + height }
+  return box
 }

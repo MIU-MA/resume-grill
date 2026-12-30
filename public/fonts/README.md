@@ -28,3 +28,7 @@ font = TTFont('NotoSansSC-VF.ttf')
 instantiateVariableFont(font, {'wght': 400}, inplace=True)
 font.save('NotoSansSC-Regular.ttf')
 ```
+
+## 简历 PDF 宋体
+
+`NotoSerifSC-Regular.ttf` 来自 [Google Fonts 的 Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc)，由 FontTools 实例化为常规字重（wght=400）。仅在选用宋体时从本站加载，授权见 [SIL Open Font License 1.1](NotoSerifSC-OFL.txt)。

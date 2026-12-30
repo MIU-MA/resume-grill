@@ -71,7 +71,7 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
             preparationIntent={workspace.pendingExtracted.preparationIntent}
             onSaveReview={analysis.saveReview}
             initialRevisionDraft={workspace.pendingExtracted.revisionDraft}
-            initialPdfTemplate={workspace.pendingExtracted.pdfTemplate} initialPhoto={workspace.pendingExtracted.photo}
+            initialPdfTemplate={workspace.pendingExtracted.pdfTemplate} initialStyle={workspace.pendingExtracted.pdfStyle} initialPhoto={workspace.pendingExtracted.photo}
             onSaveRevisionDraft={analysis.saveRevisionDraft}
             onSaveRevision={async (text, preview) => {
               if (interview.loading || interview.regeneratingId) throw new Error('当前回答还在处理中，完成后可保存新稿。')
@@ -89,6 +89,7 @@ export function WorkspaceRoute(props: { mode?: Mode; phase?: 'upload' | 'review'
       }
       return (
         <ResumeImportView
+          onDocumentChanged={document => workspace.setSavedDocuments(current => [document, ...current.filter(item => item.id !== document.id)])}
           analyzing={analysis.analyzing}
           error={workspace.error}
           onExtracted={async (...args) => { if (!await canSwitchResume()) return; interview.reset(); return analysis.handleExtracted(...args) }}

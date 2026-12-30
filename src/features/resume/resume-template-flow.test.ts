@@ -61,8 +61,8 @@ it('已有原 PDF 时默认原位编辑并加载上传文件，只有主动选�
   expect(host.querySelector('[aria-label="选择简历模板"]')).toBeNull()
   expect(button('原文件上修改').getAttribute('aria-pressed')).toBe('true')
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="更换简历模板"]')!.click())
-  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="预览Meowth模板"]')!.click())
-  await act(async () => button('使用Meowth模板').click())
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="预览砖红分栏模板"]')!.click())
+  await act(async () => button('使用砖红分栏模板').click())
   expect(calls.pdf).toHaveBeenLastCalledWith('meowth', file, text)
   await act(async () => button('原文件上修改').click())
   expect(calls.onDraft).toHaveBeenLastCalledWith({ baseText: text, text, template: 'original' })
@@ -133,4 +133,38 @@ it('从工作台生成的 PDF 沿用所选模板，长段落自动排版，还�
     expect(calls.onDraft).toHaveBeenLastCalledWith(value === text ? null : expect.objectContaining({ text: value, template: 'modern' }))
   }
   expect(button('下载 PDF')).toBeTruthy()
+})
+
+it('样式独立暂存，可撤销重做，追加和移动模块时保留样式', async () => {
+  await act(async () => root.render(createElement(ResumeReviewView, {
+    documentId: 'resume-document:composed:standard', sourceFile: '简历.pdf', demo: false,
+    extracted: { text, charCount: text.length, pageCount: 1 }, initialPdfTemplate: 'modern',
+    analyzing: false, error: null, envConfigured: false, clientConfigured: false,
+    onClientChanged: vi.fn(), onConfirm: vi.fn(), onBack: vi.fn(), onApplications: vi.fn(),
+    onSaveReview: calls.onReview, onSaveRevisionDraft: calls.onDraft, onSaveRevision: calls.onSave,
+  })))
+  const click = (name: string) => act(async () => {
+    const button = [...host.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent) === name)
+    expect(button?.disabled).toBe(false)
+    button!.click()
+  })
+  await click('排版')
+  await click('一键适配一页')
+  await click('砖红')
+  const style = expect.objectContaining({ fitOnePage: true, accent: '#963f32' })
+  expect(calls.onDraft).toHaveBeenLastCalledWith(expect.objectContaining({ text, style }))
+  await click('撤销')
+  expect(calls.onDraft).toHaveBeenLastCalledWith(expect.objectContaining({ style: expect.objectContaining({ accent: '' }) }))
+  await click('重做')
+  await click('添加模块')
+  await act(async () => {
+    const field = host.querySelector<HTMLTextAreaElement>('[role=dialog] textarea')!
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field,'擅长开发测试')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click('确认添加')
+  await click('上移个人简介')
+  expect(calls.onDraft).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringMatching(/个人简介[\s\S]*擅长开发测试[\s\S]*项目经历/), style }))
+  await click('撤销')
+  expect(calls.onDraft).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringMatching(/项目经历[\s\S]*个人简介/), style }))
 })

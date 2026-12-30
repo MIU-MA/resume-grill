@@ -2,7 +2,8 @@ import { resumePdfSource } from './resume-pdf-offsets'
 import { DEFAULT_RESUME_TEMPLATE, resumeTemplateId, type ResumeTemplateId } from '@/domain/resume-template'
 import { embedResumeFont } from './resume-pdf-font'
 import type { ResumePhoto } from '@/domain/resume-photo'
-import { drawResumePhoto } from './resume-photo'
+import { drawResumePhoto, resumePhotoBox } from './resume-photo'
+import { normalizeResumeStyle, type ResumeStyle } from '@/domain/resume-style'
 import { fitResumeToOnePage, type ResumePdfFit } from './resume-pdf-fit'
 import { renderStandardResume } from './resume-pdf-standard'
 
@@ -17,6 +18,8 @@ export type ResumePdfArtifact = {
   pages: Array<{ blocks: PdfTextBlock[]; width?: number; height?: number }>
   template?: ResumeTemplateId
   photo?: ResumePhoto | null
+  style?: ResumeStyle
+  appliedStyle?: ResumeStyle
 }
 
 function fileName(source: string) {
@@ -27,7 +30,7 @@ function fileName(source: string) {
 }
 
 /** One layout engine supplies the actual PDF and the clickable paragraph positions. */
-export async function createResumePdf(rawText: string, sourceFile: string, fontBytes?: Uint8Array, selectedTemplate: ResumeTemplateId = DEFAULT_RESUME_TEMPLATE, photo?: ResumePhoto | null): Promise<ResumePdfArtifact> {
+export async function createResumePdf(rawText: string, sourceFile: string, fontBytes?: Uint8Array, selectedTemplate: ResumeTemplateId = DEFAULT_RESUME_TEMPLATE, photo?: ResumePhoto | null, requestedStyle?: Partial<ResumeStyle>): Promise<ResumePdfArtifact> {
   const template = resumeTemplateId(selectedTemplate)
   if (template === 'original') throw new Error('原文件上修改需要提供上传的 PDF，请重新打开这份简历。')
   const source = resumePdfSource(rawText)
@@ -36,7 +39,8 @@ export async function createResumePdf(rawText: string, sourceFile: string, fontB
   if (text.length > 20000) throw new Error('新稿请控制在 20000 字以内。')
   const { PDFDocument } = await import('pdf-lib')
   const document = await PDFDocument.create()
-  const font = await embedResumeFont(document, text, fontBytes)
+  const style = normalizeResumeStyle(requestedStyle)
+  const font = await embedResumeFont(document, text, fontBytes, style.fontFamily)
   document.setTitle(sourceFile.replace(/\.[^.]*$/, ''))
   document.setCreator('Resume Grill')
   document.setProducer('Resume Grill')
@@ -44,14 +48,17 @@ export async function createResumePdf(rawText: string, sourceFile: string, fontB
   document.setModificationDate(new Date(0))
   const { isDesignedResumeTemplate, renderDesignedResume } = await import('./resume-pdf-designs')
   const first = document.addPage([RESUME_PAGE.width, RESUME_PAGE.height])
-  const photoBox = await drawResumePhoto(document, first, photo)
-  const render = (options: ResumePdfFit) => isDesignedResumeTemplate(template)
-    ? renderDesignedResume(document, font, source, template, RESUME_PAGE, first, photoBox, options)
-    : renderStandardResume(document, font, source, template, RESUME_PAGE, first, photoBox, options)
-  const fit = fitResumeToOnePage(render)
-  const pages = render(fit)
-  if (pages.length !== 1 || document.getPageCount() !== 1) throw new Error('单页排版未完成，请重试预览。')
+  const render = (options: ResumePdfFit) => {
+    const photoBox = photo ? resumePhotoBox(photo, RESUME_PAGE.width, options.style.margin) : undefined
+    return isDesignedResumeTemplate(template)
+      ? renderDesignedResume(document, font, source, template, RESUME_PAGE, first, photoBox, options)
+      : renderStandardResume(document, font, source, template, RESUME_PAGE, first, photoBox, options)
+  }
+  const appliedStyle = fitResumeToOnePage(style, render)
+  await drawResumePhoto(document, first, photo, appliedStyle.margin)
+  const pages = render({ style: appliedStyle })
+  if (pages.length !== document.getPageCount()) throw new Error('PDF 分页未完成，请重试预览。')
   const pdfBytes = await document.save()
   const file = new File([Uint8Array.from(pdfBytes).buffer], fileName(sourceFile), { type: 'application/pdf' })
-  return { sourceFile, inputText: rawText, text, file, pageCount: 1, pages, template, photo }
+  return { sourceFile, inputText: rawText, text, file, pageCount: pages.length, pages, template, photo, style, appliedStyle }
 }

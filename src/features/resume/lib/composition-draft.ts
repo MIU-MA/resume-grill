@@ -1,3 +1,4 @@
+import { normalizeResumeStyle, type ResumeStyle } from '@/domain/resume-style'
 import { z } from 'zod'
 import type { ResumeComposition } from '@/domain/resume-composition'
 import type { ResumePhoto } from '@/domain/resume-photo'
@@ -13,9 +14,10 @@ const draftSchema = z.object({
     summary: z.string(), skills: z.string(), extra: z.string(),
   }),
   template: z.string(),
+  style: z.object({ fontSize: z.number(), lineHeight: z.number(), margin: z.number(), accent: z.string(), fitOnePage: z.boolean(), fontFamily: z.enum(['sans', 'serif']) }).transform(normalizeResumeStyle).optional().catch(undefined),
   photo: z.object({ dataUrl: z.string().regex(/^data:image\/(png|jpeg|webp);base64,/), position: z.enum(['left', 'right']) }).nullish(),
 })
-type Draft = { value: ResumeComposition; template: ResumeTemplateId; photo?: ResumePhoto | null }
+type Draft = { value: ResumeComposition; template: ResumeTemplateId; style?: ResumeStyle; photo?: ResumePhoto | null }
 const storageKey = 'resume-grill:composition:v1'
 
 export function readCompositionDraft(): Draft | null {

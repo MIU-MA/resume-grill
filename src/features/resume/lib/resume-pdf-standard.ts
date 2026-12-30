@@ -7,11 +7,12 @@ import { resumeDocumentParagraphs } from './resume-docx'
 import { resumePdfTypography, wrapPdfText, type ResumePdfFit } from './resume-pdf-fit'
 
 export function renderStandardResume(document: PDFDocument, font: PDFFont, source: ReturnType<typeof resumePdfSource>, template: ResumeTemplateId, pageSize: typeof RESUME_PAGE, firstPage: PDFPage, photoBox: PdfPhotoBox | undefined, fit: ResumePdfFit): ResumePdfArtifact['pages'] {
-  const typography = resumePdfTypography(fit)
-  const { width, height, margin } = pageSize
+  const { width, height } = pageSize
+  const { margin } = fit.style
   const contentWidth = width - margin * 2
   const compact = template === 'compact'
-  const accent = template === 'modern' ? rgb(.19, .37, .53) : template === 'sidebar' ? rgb(.48, .38, .28) : rgb(.17, .19, .22)
+  const typography = resumePdfTypography(fit, compact ? 9.5 : 10.5)
+  const accent = typography.accent(template === 'modern' ? rgb(.19, .37, .53) : template === 'sidebar' ? rgb(.48, .38, .28) : rgb(.17, .19, .22))
   const pages: ResumePdfArtifact['pages'] = []
   let page = firstPage
   let top: number = margin
@@ -40,7 +41,8 @@ export function renderStandardResume(document: PDFDocument, font: PDFFont, sourc
     offset = end + 1
     if (paragraph.kind === 'blank') {
       const gap = typography.space(afterBlank ? 1 : compact ? 2 : 3)
-      if (top + gap < height - margin) {
+      const keepWithHeading = afterHeading ? fit.style.fontSize * fit.style.lineHeight * 2 + typography.space(3) : 0
+      if (top + gap + keepWithHeading < height - margin) {
         blocks.push({ ...source.range(start, end), top, height: gap, kind: paragraph.kind })
         top += gap
       }
@@ -59,41 +61,48 @@ export function renderStandardResume(document: PDFDocument, font: PDFFont, sourc
     const after = typography.space(paragraph.kind === 'name' ? compact ? 3 : 6 : heading ? compact ? 5 : 7 : entry ? 4 : compact ? 1 : 2)
     const bold = paragraph.kind === 'name' || heading || entry
     const color = heading || paragraph.kind === 'name' ? accent : inHeader ? rgb(0.37, 0.40, 0.44) : rgb(0.17, 0.19, 0.22)
-    const sidebar = template === 'sidebar' && !inHeader && paragraph.kind !== 'name'
+    const sidebar = template === 'sidebar' && hasHeadings && !inHeader && paragraph.kind !== 'name'
     const besidePhoto = pages.length === 1 && photoBox && top < photoBox.bottom && !heading && !sidebar
     const left = besidePhoto ? photoBox.textLeft : sidebar ? heading ? margin : margin + 90 : margin + (template === 'modern' && heading ? 9 : 0)
     const availableWidth = besidePhoto ? photoBox.textWidth : sidebar ? heading ? 74 : contentWidth - 90 : contentWidth - (left - margin)
     if (sidebar && !heading && sidebarStart !== null) { top = sidebarStart; sidebarStart = null }
     const lines = wrapPdfText(paragraph.text, font, size, availableWidth)
-    const paragraphHeight = lines.length * lineHeight + before + after
-    const reserve = heading || entry ? lineHeight + before + after + typography.leading(10.5, 16) : Math.min(paragraphHeight, height - margin * 2)
+    // Keep a title with its first lines, while allowing long paragraphs to
+    // continue on the next page rather than wasting most of the current one.
+    const bodyLine = fit.style.fontSize * fit.style.lineHeight
+    const reserve = heading || (entry && !afterHeading)
+      ? lines.length * lineHeight + before + after + bodyLine * (heading ? 2 : 1) + typography.space(4)
+      : Math.min(lines.length, 2) * lineHeight + before
     if (top + reserve > height - margin && top > margin) nextPage()
     top += sidebar && !heading && afterHeading ? 0 : before
     let blockTop = top
     const centered = template === 'classic' && (inHeader || paragraph.kind === 'name')
-    const maxLineWidth = Math.max(...lines.map(value => font.widthOfTextAtSize(value, size)))
+    const maxLineWidth = Math.max(...lines.map(line => line.width))
     const blockLeft = centered ? left + (availableWidth - maxLineWidth) / 2 : left
     const blockWidth = centered ? maxLineWidth : availableWidth
-    for (const value of lines) {
-      if (top + lineHeight > height - margin) {
-        blocks.push({ ...source.range(start, end), top: blockTop, height: top - blockTop, kind: paragraph.kind, fontSize: size, left: blockLeft, width: blockWidth })
+    let blockStart = start
+    for (const [index, line] of lines.entries()) {
+      const keepPair = index >= 2 && index === lines.length - 2
+      if (top + lineHeight * (keepPair ? 2 : 1) > height - margin) {
+        if (top > blockTop) blocks.push({ ...source.range(blockStart, start + line.start), top: blockTop, height: top - blockTop, kind: paragraph.kind, fontSize: size, left: blockLeft, width: blockWidth })
         nextPage()
+        blockStart = start + line.start
         blockTop = top
       }
       // A light outline adds heading weight using the embedded CJK font. It
       // keeps one text operation per line, preserving extraction and selection.
       if (bold && !fit.measureOnly) page.pushOperators(pushGraphicsState(), setTextRenderingMode(2), setLineWidth(heading || paragraph.kind === 'name' ? 0.18 : 0.10))
-      const x = centered ? left + (availableWidth - font.widthOfTextAtSize(value, size)) / 2 : left
-      if (!fit.measureOnly) page.drawText(value, { x, y: height - top - size, size, font, color })
+      const x = centered ? left + (availableWidth - line.width) / 2 : left
+      if (!fit.measureOnly) page.drawText(line.value, { x, y: height - top - size, size, font, color })
       if (bold && !fit.measureOnly) page.pushOperators(popGraphicsState())
       if (!fit.measureOnly && heading && lines.length === 1) {
-        if (template === 'classic' || compact) page.drawLine({ start: { x: margin, y: height - top - lineHeight + 2 }, end: { x: width - margin, y: height - top - lineHeight + 2 }, thickness: compact ? .6 : .5, color: compact ? accent : rgb(.7, .73, .75) })
+        if (template === 'classic' || compact) page.drawLine({ start: { x: margin, y: height - top - lineHeight }, end: { x: width - margin, y: height - top - lineHeight }, thickness: compact ? .6 : .5, color: compact ? accent : rgb(.7, .73, .75) })
         else if (template === 'modern') page.drawRectangle({ x: margin, y: height - top - size - 1, width: 2.5, height: size + 1, color: accent })
         else page.drawLine({ start: { x: margin + 78, y: height - top + 1 }, end: { x: margin + 78, y: height - top - lineHeight - 3 }, thickness: .5, color: rgb(.81, .8, .77) })
       }
       top += lineHeight
     }
-    blocks.push({ ...source.range(start, end), top: blockTop, height: top - blockTop, kind: paragraph.kind, fontSize: size, left: blockLeft, width: blockWidth })
+    blocks.push({ ...source.range(blockStart, end), top: blockTop, height: top - blockTop, kind: paragraph.kind, fontSize: size, left: blockLeft, width: blockWidth })
     if (sidebar && heading) { sidebarStart = blockTop; sidebarBottom = top }
     if (inHeader) sidebarBottom = 0
     top += after

@@ -40,7 +40,7 @@ export async function loadResumeCheckWorkspace() {
     await update<ResumeDocument | undefined>(copyId, existing => {
       copy = existing ?? {
         id: copyId, sourceFile: source.sourceFile, extracted: source.extracted, originalFile: source.originalFile,
-        originalFileUpdatedAt: source.originalFileUpdatedAt, pdfTemplate: source.pdfTemplate, photo: source.photo, demo: source.demo, updatedAt: source.updatedAt,
+        originalFileUpdatedAt: source.originalFileUpdatedAt, pdfTemplate: source.pdfTemplate, pdfStyle: source.pdfStyle, photo: source.photo, demo: source.demo, updatedAt: source.updatedAt,
         review: { rawText: source.extracted.text, analysisGoal: 'overall', jobDescription: '', reviewedCandidates: extractResumeClaimCandidates(source.extracted.text) },
       }
       return copy

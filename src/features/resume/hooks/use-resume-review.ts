@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { sameResumeStyle, type ResumeStyle } from '@/domain/resume-style'
 import type { ExtractedText } from '@/features/resume/lib/pdf'
 import type { AnalysisGoal } from '@/domain/analysis-config'
 import type { JobPreparationIntent } from '@/domain/job-preparation'
@@ -32,6 +33,7 @@ type Args = {
   onSaveReview: (review: ResumeReviewSubmission) => Promise<void>
   initialRevisionDraft?: ResumeRevisionDraft
   fromTemplate?: boolean
+  initialStyle?: ResumeStyle
   initialPdfTemplate?: ResumeTemplateId
   initialPhoto?: ResumePhoto
   onSaveRevisionDraft: (draft: ResumeRevisionDraft | null) => Promise<void>
@@ -44,7 +46,7 @@ type Args = {
 /**
  * State and actions for the review page; the view only owns JSX.
  */
-export function useResumeReview({ sourceFile, demo, extracted, analyzing, envConfigured, clientConfigured, onConfirm, initialReview, autoDiagnose, preparationIntent, onSaveReview, initialRevisionDraft, fromTemplate, initialPdfTemplate, initialPhoto, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume, initialTab }: Args) {
+export function useResumeReview({ sourceFile, demo, extracted, analyzing, envConfigured, clientConfigured, onConfirm, initialReview, autoDiagnose, preparationIntent, onSaveReview, initialRevisionDraft, fromTemplate, initialStyle, initialPdfTemplate, initialPhoto, onSaveRevisionDraft, onSaveRevision, onLoadOriginal, onDownloadResume, initialTab }: Args) {
   const [text] = useState(() => (initialReview?.rawText ?? extracted.text).trim())
   const sections = useMemo(() => parseResumeStructure(text), [text])
   const [candidates, setCandidates] = useState<ReviewCandidate[]>(() => initialReview?.candidateDrafts ?? (initialReview ? initialReview.reviewedCandidates.map((candidate, index) => ({ ...candidate, id: `saved-${index}`, enabled: true })) : createReviewCandidates(extracted.text)))
@@ -79,6 +81,7 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
   const [originalAttempt, setOriginalAttempt] = useState(0)
   const baseTemplate = resumeTemplateId(canUseOriginal ? 'original' : initialPdfTemplate)
   const template = resumeTemplateId(revisionDraft?.template ?? baseTemplate)
+  const style = template === 'original' ? undefined : revisionDraft?.style ?? initialStyle
   const sourcePhotos = useSourceResumePhotos(fromTemplate ? undefined : original, initialPhoto)
   const inheritedPhoto = initialPhoto ?? (sourcePhotos.photos.length === 1 ? sourcePhotos.photos[0] : undefined)
   const photo = template === 'original' ? inheritedPhoto : revisionDraft?.photo === undefined ? inheritedPhoto : revisionDraft.photo
@@ -93,7 +96,7 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
     // Load once for this opened document, rather than refetching on each edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceFile, canUseOriginal, originalAttempt])
-  const pdf = useResumePdf(editingText, sourceFile, !!editingText.trim() && (tab !== 'structure' || revisionDraft !== null) && (!onLoadOriginal || !!original), template, original, text, template === 'original' ? photo : photo ?? null)
+  const pdf = useResumePdf(editingText, sourceFile, !!editingText.trim() && (tab !== 'structure' || revisionDraft !== null) && (!onLoadOriginal || !!original), template, original, text, template === 'original' ? photo : photo ?? null, style)
   const paragraphSections = useMemo(() => tailoringSections(editingText), [editingText])
   const paragraphRanges = useMemo(() => tailoringSourceRanges(editingText, paragraphSections), [editingText, paragraphSections])
   const originalParagraphs = useMemo(() => {
@@ -143,32 +146,51 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
     return saving
   }
 
-  const updateText = (value: string) => {
-    if (analyzing || revisionAction.current || leaving || revisionConflict) return
+  const undoStack = useRef<Array<ResumeRevisionDraft | null>>([])
+  const redoStack = useRef<Array<ResumeRevisionDraft | null>>([])
+  const apply = (draft: ResumeRevisionDraft | null) => {
     diagnosis.cancel()
-    const draft = value === text && (fromTemplate ? template === baseTemplate : revisionDraft?.template === undefined) && sameResumePhoto(photo, initialPhoto) ? null : { baseText: text, text: value, template, photo }
     setRevisionDraft(draft)
     setRevisionError(null)
     void persistRevisionDraft(draft)
   }
+  const commit = (draft: ResumeRevisionDraft | null) => {
+    if (analyzing || revisionAction.current || leaving || revisionConflict || draft === revisionDraft) return
+    undoStack.current = [...undoStack.current.slice(-49), revisionDraft]
+    redoStack.current = []
+    apply(draft)
+  }
+  const stepHistory = (redo = false) => {
+    const from = redo ? redoStack : undoStack
+    const to = redo ? undoStack : redoStack
+    if (!from.current.length || analyzing || revisionAction.current || leaving || revisionConflict) return
+    to.current.push(revisionDraft)
+    setEditingParagraph(null)
+    apply(from.current.pop() ?? null)
+  }
+  const unchanged = (body: string, layout: ResumeTemplateId, chosen: ResumePhoto | null | undefined, nextStyle?: ResumeStyle) =>
+    body === text && layout === baseTemplate && sameResumePhoto(chosen, initialPhoto) && sameResumeStyle(nextStyle, initialStyle)
+  const updateText = (value: string) => {
+    if (value === editingText) return
+    commit(unchanged(value, template, photo, style) ? null : { baseText: text, text: value, template, photo, style })
+  }
   const changeTemplate = (value: ResumeTemplateId) => {
-    if (analyzing || revisionAction.current || leaving || revisionConflict) return
-    diagnosis.cancel()
-    if (fromTemplate && value === template) return
-    const draft = fromTemplate && editingText === text && value === baseTemplate && sameResumePhoto(photo, initialPhoto)
-      ? null : { baseText: text, text: editingText, template: value, photo: value === 'original' ? inheritedPhoto : photo }
-    setRevisionDraft(draft); setRevisionError(null)
-    void persistRevisionDraft(draft)
+    if (value === template) return
+    const nextStyle = value === 'original' ? undefined : style
+    commit(fromTemplate && unchanged(editingText, value, photo, nextStyle)
+      ? null : { baseText: text, text: editingText, template: value, photo: value === 'original' ? inheritedPhoto : photo, style: nextStyle })
+  }
+  const changeStyle = (next: ResumeStyle) => {
+    if (template === 'original' || sameResumeStyle(next, style)) return
+    commit(unchanged(editingText, template, photo, next)
+      ? null : { baseText: text, text: editingText, template, photo, style: next })
   }
   const changeParagraph = (key: string, replacement: string) => {
     const range = paragraphRanges.get(key)
     if (range) updateText(editingText.slice(0, range.start) + replacement + editingText.slice(range.end))
   }
   const changePhoto = (value: ResumePhoto | null) => {
-    if (analyzing || revisionAction.current || leaving || revisionConflict) return
-    const draft = fromTemplate && editingText === text && template === baseTemplate && sameResumePhoto(value, initialPhoto) ? null : { baseText: text, text: editingText, template, photo: value }
-    setRevisionDraft(draft); setRevisionError(null)
-    void persistRevisionDraft(draft)
+    commit(fromTemplate && unchanged(editingText, template, value, style) ? null : { baseText: text, text: editingText, template, photo: value, style })
   }
   const resetParagraph = (key: string) => { const value = originalParagraphs?.[key]; if (value !== undefined) changeParagraph(key, value) }
 
@@ -197,6 +219,8 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
     setRevisionError(null)
     try {
       await persistRevisionDraft(null)
+      undoStack.current = []
+      redoStack.current = []
       setRevisionDraft(null)
       setPreviewOpen(false)
     } catch {
@@ -320,6 +344,7 @@ export function useResumeReview({ sourceFile, demo, extracted, analyzing, envCon
     template, sourcePhotos, inheritedPhoto, photo, photoUnresolved, pdf, paragraphSections, paragraphRanges,
     originalParagraphs, revisionPending, revisionConflict, workflowBlocked, diagnosis, selectedCandidates,
     review, saveState, setSaveState, groupedCandidates, projectSectionTitles, persistRevisionDraft,
+    style, changeStyle, stepHistory, canUndo: !!undoStack.current.length, canRedo: !!redoStack.current.length,
     updateText, changeTemplate, changeParagraph, changePhoto, resetParagraph, saveRevision, discardRevision,
     leaveReview, downloadResume, updateCandidate, deleteCandidate, undoDelete, selectAll, clearAll,
     keepProjects, scrollToSection, mergeWithNext, addCandidate, submit,

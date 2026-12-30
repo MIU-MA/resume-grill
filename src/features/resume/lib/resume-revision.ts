@@ -1,5 +1,6 @@
 'use client'
 
+import { sameResumeStyle } from '@/domain/resume-style'
 import { set, update } from 'idb-keyval'
 import { normalizeResumeDocumentText } from './resume-docx'
 import type { ResumePdfArtifact } from './resume-pdf'
@@ -18,17 +19,18 @@ export async function createResumeRevision(sourceId: string, text: string, baseT
   if (!source) throw new Error('原简历已被删除，请重新导入。')
   if ((source.review?.rawText ?? source.extracted.text).trim() !== baseText.trim()) throw new Error('原文已在其他页面更新，请重新打开后再保存新稿。')
   const template = resumeTemplateId(options.template ?? preview?.template ?? source.pdfTemplate)
+  const style = template === 'original' ? undefined : preview?.style ?? source.pdfStyle
   const photo = options.photo !== undefined ? options.photo : preview?.photo !== undefined ? preview.photo : source.photo
-  if (!options.allowUnchanged && rawText === normalizeResumeDocumentText(baseText).trim() && template === resumeTemplateId(source.pdfTemplate) && sameResumePhoto(photo, source.photo)) throw new Error('还没有修改正文。')
+  if (!options.allowUnchanged && rawText === normalizeResumeDocumentText(baseText).trim() && template === resumeTemplateId(source.pdfTemplate) && sameResumeStyle(style, source.pdfStyle) && sameResumePhoto(photo, source.photo)) throw new Error('还没有修改正文。')
 
-  const pdf = preview?.inputText === text && preview.text === rawText && preview.sourceFile === source.sourceFile && resumeTemplateId(preview.template) === template && sameResumePhoto(preview.photo, photo)
-    ? preview : await createResumePdfRevision(text, source.sourceFile, template, source.originalFile, baseText, photo)
+  const pdf = preview?.inputText === text && preview.text === rawText && preview.sourceFile === source.sourceFile && resumeTemplateId(preview.template) === template && sameResumePhoto(preview.photo, photo) && sameResumeStyle(preview.style, style)
+    ? preview : await createResumePdfRevision(text, source.sourceFile, template, source.originalFile, baseText, photo, style)
   const file = pdf.file
   const revisionId = `resume-document:revision:${crypto.randomUUID()}`
   const resumeVersion = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('')
   const now = Date.now()
   const document: ResumeDocument = {
-    id: revisionId, revisionId, revisionOf: sourceId, sourceFile: file.name, pdfTemplate: template, photo: pdf.photo ?? undefined,
+    id: revisionId, revisionId, revisionOf: sourceId, sourceFile: file.name, pdfTemplate: template, pdfStyle: pdf.style, photo: pdf.photo ?? undefined,
     extracted: { text: rawText, charCount: rawText.length, pageCount: pdf.pageCount },
     originalFile: file, originalFileUpdatedAt: now, demo: source.demo,
     jobContext: source.jobContext ? { ...source.jobContext, resumeVersion, resumeDocumentId: revisionId, resumeUpdatedAt: now } : undefined,
@@ -45,7 +47,7 @@ export async function createResumeRevision(sourceId: string, text: string, baseT
   await set(document.id, document)
   // Cleanup is best-effort after durable creation; never hide a saved new file.
   await update<ResumeDocument | undefined>(sourceId, current => {
-    if (!current || current.revisionDraft?.text !== text || current.revisionDraft.baseText !== baseText || resumeTemplateId(current.revisionDraft.template ?? current.pdfTemplate) !== template || !sameResumePhoto(current.revisionDraft.photo === undefined ? current.photo : current.revisionDraft.photo, photo)) return current
+    if (!current || current.revisionDraft?.text !== text || current.revisionDraft.baseText !== baseText || resumeTemplateId(current.revisionDraft.template ?? current.pdfTemplate) !== template || !sameResumeStyle(current.revisionDraft.style ?? current.pdfStyle, style) || !sameResumePhoto(current.revisionDraft.photo === undefined ? current.photo : current.revisionDraft.photo, photo)) return current
     return { ...current, revisionDraft: undefined }
   }).catch(() => undefined)
   return document

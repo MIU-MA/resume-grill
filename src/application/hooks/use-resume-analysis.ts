@@ -65,7 +65,7 @@ export function useResumeAnalysis(
   const openResumeDocument = useCallback((document: ResumeDocument, autoDiagnose = false, preparationIntent: JobPreparationIntent = 'diagnosis') => {
     ws.setAnalysis(null)
     ws.setRecordId(document.recordId ?? null)
-    ws.setPendingExtracted({ extracted: document.extracted, sourceFile: document.sourceFile, demo: document.demo, documentId: document.id, initialReview: document.review, autoDiagnose, jobContext: document.jobContext, preparationIntent, revisionId: document.revisionId, pdfTemplate: document.pdfTemplate, photo: document.photo, revisionDraft: document.revisionDraft, hasAttachment: Boolean(document.originalFile) })
+    ws.setPendingExtracted({ extracted: document.extracted, sourceFile: document.sourceFile, demo: document.demo, documentId: document.id, initialReview: document.review, autoDiagnose, jobContext: document.jobContext, preparationIntent, revisionId: document.revisionId, pdfTemplate: document.pdfTemplate, pdfStyle: document.pdfStyle, photo: document.photo, revisionDraft: document.revisionDraft, hasAttachment: Boolean(document.originalFile) })
     ws.setError(null)
     window.sessionStorage.setItem('resume-grill:review-document', document.id)
     window.sessionStorage.setItem('resume-grill:review-intent', preparationIntent)

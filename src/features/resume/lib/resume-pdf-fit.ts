@@ -1,37 +1,86 @@
+import type { ResumeStyle } from '@/domain/resume-style'
 import type { ResumePdfArtifact } from './resume-pdf'
-import type { PDFFont } from 'pdf-lib'
+import { rgb, type RGB, type PDFFont } from 'pdf-lib'
 
-export type ResumePdfFit = { fontScale: number; spacingScale: number; measureOnly?: boolean }
+export type ResumePdfFit = { style: ResumeStyle; measureOnly?: boolean }
 
-/** Reduce whitespace before type size; every trial uses the actual font metrics. */
-export function fitResumeToOnePage(measure: (fit: ResumePdfFit) => ResumePdfArtifact['pages']): ResumePdfFit {
-  const candidates: ResumePdfFit[] = [1, .85, .7, .55].map(spacingScale => ({ fontScale: 1, spacingScale }))
-  for (const fontScale of [.97, .94, .91, .88, .85, .82, .8, .78, .76]) candidates.push({ fontScale, spacingScale: .55 })
-  for (const candidate of candidates) {
-    const pages = measure({ ...candidate, measureOnly: true })
-    if (pages.length === 1) return candidate
+/** Use real glyph metrics at each step. Unsuccessful fitting preserves the
+ * requested typography and paginates instead of rendering illegibly small text. */
+export function fitResumeToOnePage(style: ResumeStyle, measure: (fit: ResumePdfFit) => ResumePdfArtifact['pages']): ResumeStyle {
+  const fits = (candidate: ResumeStyle) => measure({ style: candidate, measureOnly: true }).length === 1
+  if (!style.fitOnePage || fits(style)) return style
+  const compact = { ...style, margin: 24, lineHeight: 1.2 }
+  const minimum = { ...compact, fontSize: 8.5 }
+  if (!fits(minimum)) return style
+  // First reclaim spacing and margins, then look for the largest readable size.
+  for (const factor of [.25, .5, .75, 1]) {
+    const margin = Math.round(style.margin - (style.margin - compact.margin) * factor)
+    const lineHeight = Math.round((style.lineHeight - (style.lineHeight - compact.lineHeight) * factor) * 100) / 100
+    const candidate = { ...style, margin, lineHeight }
+    if (fits(candidate)) return candidate
   }
-  throw new Error('内容仍超出一页。字号已缩至可读下限（正文最小 8pt），请精简部分经历或描述后重试；当前内容不会被删减。')
+  let best = minimum
+  let upper = style.fontSize
+  while (upper - best.fontSize > .25) {
+    const fontSize = Math.round((upper + best.fontSize) * 2) / 4
+    const candidate = { ...compact, fontSize }
+    if (fits(candidate)) best = candidate
+    else upper = fontSize
+  }
+  return best
 }
 
-export function resumePdfTypography(fit: ResumePdfFit) {
-  const size = (base: number) => Math.max(8, base * fit.fontScale)
-  const space = (base: number) => base * fit.spacingScale * fit.fontScale
-  const leading = (baseSize: number, baseLeading: number) => Math.max(size(baseSize) * 1.12, size(baseSize) + space(baseLeading - baseSize))
-  return { size, space, leading }
+export function resumePdfTypography({ style }: ResumePdfFit, bodySize: number) {
+  const fontScale = style.fontSize / bodySize
+  const size = (base: number) => Math.max(8, base * fontScale)
+  const space = (base: number) => base * fontScale * Math.max(.48, (style.lineHeight - 1) * 2)
+  const leading = (baseSize: number, baseLeading: number) => baseSize === bodySize
+    ? style.fontSize * style.lineHeight
+    : Math.max(size(baseSize) * 1.2, size(baseSize) + space(baseLeading - baseSize))
+  const accent = (fallback: RGB) => style.accent
+    ? rgb(parseInt(style.accent.slice(1, 3), 16) / 255, parseInt(style.accent.slice(3, 5), 16) / 255, parseInt(style.accent.slice(5), 16) / 255)
+    : fallback
+  return { size, space, leading, accent, fontScale }
 }
 
+// Trial layouts share the same embedded font. Glyph advances scale linearly,
+// so repeated line prefixes need only one layout pass at a reference size.
+const widths = new WeakMap<PDFFont, Map<string, number>>()
+
+/** Tabs expand for drawing only. The original offsets still select precisely
+ * the text on each page when a paragraph spans a page break. */
 export function wrapPdfText(text: string, font: PDFFont, size: number, width: number) {
-  const fits = (value: string) => font.widthOfTextAtSize(value, size) <= width
-  const lines: string[] = []
-  let line = ''
-  for (const token of text.replace(/\t/g, '    ').match(/[A-Za-z0-9]+(?:[._+/@:-][A-Za-z0-9]+)*|./gu) ?? []) {
-    if (line && !fits(line + token)) { lines.push(line); line = '' }
-    if (fits(token)) { line += token; continue }
+  const cache = widths.get(font) ?? new Map<string, number>()
+  widths.set(font, cache)
+  const measure = (value: string) => {
+    let advance = cache.get(value)
+    if (advance === undefined) {
+      advance = font.widthOfTextAtSize(value, 1000)
+      if (cache.size < 10000 && value.length < 180) cache.set(value, advance)
+    }
+    return advance * (size / 1000)
+  }
+  const lines: { value: string; start: number; width: number }[] = []
+  let line = '', start = 0, end = 0
+  const flush = () => {
+    lines.push({ value: line, start, width: measure(line) })
+    start = end
+    line = ''
+  }
+  for (const token of text.match(/[A-Za-z0-9]+(?:[._+/@:-][A-Za-z0-9]+)*|./gu) ?? []) {
+    const visible = token === '\t' ? '    ' : token
+    if (line && measure(line + visible) > width) flush()
+    if (measure(visible) <= width) {
+      line += visible
+      end += token.length
+      continue
+    }
     for (const character of token) {
-      if (line && !fits(line + character)) { lines.push(line); line = '' }
+      if (line && measure(line + character) > width) flush()
       line += character
+      end += character.length
     }
   }
-  return [...lines, line]
+  flush()
+  return lines
 }

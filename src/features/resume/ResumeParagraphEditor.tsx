@@ -14,7 +14,7 @@ type Props = {
 
 export function ResumeParagraphEditor({ sections, plan, edits = {}, accepted, selected, disabled, onSelect, onChange, onReset, onlySelected, originals }: Props) {
   return <article className="tailoring-line-editor" aria-label="简历逐条编辑">
-    {!onlySelected && <p className="tailoring-line-note">点文字修改。要增删段落，切到「全文重写」。</p>}
+    {!onlySelected && <p className="tailoring-line-note">点文字逐条修改，切到「全文重写」可自由增删段落。</p>}
     {sections.filter(section => !onlySelected || selected?.startsWith(`${section.id}:`)).map(section => <section key={section.id} aria-label={section.title}>
       <h3>{section.title}</h3>
       {section.lines.map((line, lineIndex) => {

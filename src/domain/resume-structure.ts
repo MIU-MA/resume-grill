@@ -179,7 +179,7 @@ export function isClaimGroundedInRawText(content: string, rawText: string): bool
   return target.length >= 6 && normalizeComparable(rawText).includes(target)
 }
 
-function matchHeading(line: string): { kind: ResumeSectionKind; title: string } | null {
+export function matchHeading(line: string): { kind: ResumeSectionKind; title: string } | null {
   const explicitlyMarked = /^#+\s*/.test(line) || /[：:]\s*$/.test(line)
   const normalized = line.replace(/^#+\s*/, '').replace(/[：:\s]+$/, '').trim()
   if (!normalized || normalized.length > 40) return null

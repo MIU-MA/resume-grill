@@ -1,6 +1,7 @@
 'use client'
 
 import { del, get, keys, set, update } from 'idb-keyval'
+import type { ResumeStyle } from '@/domain/resume-style'
 import type { ExtractedText } from './pdf'
 import type { ResumeReviewSubmission } from '@/domain/resume-review'
 import { resumeContentKey, type SavedRecord } from '../../../lib/storage'
@@ -24,6 +25,7 @@ export type ResumeDocument = {
   revisionOf?: string
   revisionId?: string
   pdfTemplate?: ResumeTemplateId
+  pdfStyle?: ResumeStyle
   photo?: ResumePhoto
   revisionDraft?: ResumeRevisionDraft
   review?: ResumeReviewSubmission
@@ -31,7 +33,7 @@ export type ResumeDocument = {
   updatedAt: number
 }
 
-export type ResumeRevisionDraft = { baseText: string; text: string; template?: ResumeTemplateId; photo?: ResumePhoto | null }
+export type ResumeRevisionDraft = { baseText: string; text: string; template?: ResumeTemplateId; style?: ResumeStyle; photo?: ResumePhoto | null }
 
 export function saveResumeRevisionDraft(id: string, draft: ResumeRevisionDraft | null): Promise<void> {
   return update<ResumeDocument>(id, existing => {

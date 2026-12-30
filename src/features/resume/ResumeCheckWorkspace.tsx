@@ -82,7 +82,7 @@ export function ResumeCheckWorkspace(props: Props) {
       {loading ? <p role="status" className="p-6 text-body text-text-tertiary">正在读取简历…</p> : document ? <ResumeReviewView
         key={document.id} documentId={document.id} embedded documentPicker={picker} initialTab={createdId === document.id || !!document.revisionDraft || !document.extracted.text.trim() ? 'raw' : 'diagnosis'}
         sourceFile={document.sourceFile} demo={document.demo} extracted={document.extracted}
-        initialReview={document.review} initialRevisionDraft={document.revisionDraft} initialPdfTemplate={document.pdfTemplate} initialPhoto={document.photo}
+        initialReview={document.review} initialRevisionDraft={document.revisionDraft} initialPdfTemplate={document.pdfTemplate} initialStyle={document.pdfStyle} initialPhoto={document.photo}
         analyzing={busy} error={error || null} autoDiagnose={false}
         envConfigured={props.envConfigured} clientConfigured={props.clientConfigured} onClientChanged={props.onClientChanged}
         onBack={props.onHome} onApplications={() => props.onNavigate('applications')}

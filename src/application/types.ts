@@ -18,7 +18,8 @@ export type AppNavigation = {
   replace: (phase: 'upload' | 'review' | 'workspace', mode?: Mode) => void
 }
 
-export type PendingResume = { extracted: ExtractedText; sourceFile: string; demo?: boolean; documentId?: string; initialReview?: ResumeReviewSubmission; autoDiagnose?: boolean; jobContext?: JobContext; preparationIntent?: JobPreparationIntent; revisionId?: string; pdfTemplate?: ResumeTemplateId; photo?: ResumePhoto; revisionDraft?: ResumeRevisionDraft; hasAttachment?: boolean }
+import type { ResumeStyle } from '@/domain/resume-style'
+export type PendingResume = { extracted: ExtractedText; sourceFile: string; demo?: boolean; documentId?: string; initialReview?: ResumeReviewSubmission; autoDiagnose?: boolean; jobContext?: JobContext; preparationIntent?: JobPreparationIntent; revisionId?: string; pdfTemplate?: ResumeTemplateId; pdfStyle?: ResumeStyle; photo?: ResumePhoto; revisionDraft?: ResumeRevisionDraft; hasAttachment?: boolean }
 
 export type UseResumeWorkspace = {
   envConfigured: boolean

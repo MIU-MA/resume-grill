@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import fontkit from '@pdf-lib/fontkit'
 import { createResumePdf, RESUME_PAGE } from './resume-pdf'
 import { resumePdfSource } from './resume-pdf-offsets'
+import { DEFAULT_RESUME_STYLE, normalizeResumeStyle, sameResumeStyle } from '@/domain/resume-style'
 import { RESUME_TEMPLATES } from '@/domain/resume-template'
 
 const font = new Uint8Array(readFileSync(new URL('../../../../public/fonts/NotoSansSC-Regular.ttf', import.meta.url)))
@@ -70,19 +71,19 @@ describe('可投递 PDF', () => {
 
   it.each(RESUME_TEMPLATES)('$name：较长简历自适应一页，仍保留全部文字和可点击位置', async template => {
     const text = '林沐\nlin@example.com\n\n项目经历\n订单管理系统\n' + '使用 React 开发页面，参与接口联调与测试。'.repeat(120) + '\n\n专业技能\nReact、TypeScript、CSS'
-    const pdf = await createResumePdf(text, '简历.pdf', font, template.id)
+    const pdf = await createResumePdf(text, '简历.pdf', font, template.id, undefined, { fitOnePage: true })
     expect(pdf.template).toBe(template.id)
     expect(pdf.pageCount).toBe(1)
     expect((await inspect(pdf.file)).count).toBe(1)
     expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
     for (const page of pdf.pages) for (const block of page.blocks) {
-      expect(block.top).toBeGreaterThanOrEqual(RESUME_PAGE.margin)
+      expect(block.top).toBeGreaterThanOrEqual(pdf.appliedStyle!.margin)
       expect(block.height).toBeGreaterThan(0)
       if (block.fontSize !== undefined) expect(block.fontSize).toBeGreaterThanOrEqual(8)
-      expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - RESUME_PAGE.margin)
+      expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - pdf.appliedStyle!.margin)
       if (block.left !== undefined && block.width !== undefined) {
-        expect(block.left).toBeGreaterThanOrEqual(RESUME_PAGE.margin)
-        expect(block.left + block.width).toBeLessThanOrEqual(RESUME_PAGE.width - RESUME_PAGE.margin + .01)
+        expect(block.left).toBeGreaterThanOrEqual(pdf.appliedStyle!.margin)
+        expect(block.left + block.width).toBeLessThanOrEqual(RESUME_PAGE.width - pdf.appliedStyle!.margin + .01)
       }
       if (block.kind === 'blank') expect(text.slice(block.start, block.end)).toBe('')
       else expect(text.slice(block.start, block.end).trim()).not.toBe('')
@@ -129,29 +130,29 @@ describe('可投递 PDF', () => {
 
   it.each(RESUME_TEMPLATES.filter(template => ['meowth', 'brilliant', 'persian', 'typst'].includes(template.id)))('$name：长经历标题自适应时不重叠、不截断，日期仍能定位原文', async template => {
     const text = '林沐\n项目经历\n' + Array.from({ length: 5 }, (_, index) => `第 ${index + 1} 个跨部门协作运营管理系统 | 前端开发与测试负责人\n2023.01 — 2024.06\n- ${'使用 React 开发业务组件并完成测试。'.repeat(3)}\n`).join('\n')
-    const pdf = await createResumePdf(text, '简历.pdf', font, template.id)
+    const pdf = await createResumePdf(text, '简历.pdf', font, template.id, undefined, { fitOnePage: true })
     expect(pdf.pageCount).toBe(1)
     expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
     for (const page of pdf.pages) {
       const dates = page.blocks.filter(block => text.slice(block.start, block.end) === '2023.01 — 2024.06')
       for (const date of dates) expect(page.blocks.some(block => block.kind === 'body' && block.top === date.top && text.slice(block.start, block.end).startsWith('第 '))).toBe(true)
       for (const block of page.blocks) {
-        expect(block.top).toBeGreaterThanOrEqual(RESUME_PAGE.margin)
-        expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - RESUME_PAGE.margin)
+        expect(block.top).toBeGreaterThanOrEqual(pdf.appliedStyle!.margin)
+        expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - pdf.appliedStyle!.margin)
       }
     }
   }, 15000)
 
   it('长段落自动换行并缩进一页，页面不溢出、没有遗漏或重复文本', async () => {
     const text = '李四\n项目经历\n' + '负责 React 组件开发与性能优化，记录接口耗时与问题定位过程。'.repeat(70)
-    const pdf = await createResumePdf(text, '简历.pdf', font)
+    const pdf = await createResumePdf(text, '简历.pdf', font, undefined, undefined, { fitOnePage: true })
     const result = await inspect(pdf.file)
     expect(pdf.pageCount).toBe(1)
     expect(compact(result.text)).toBe(compact(text))
     expect(result.count).toBe(pdf.pages.length)
     for (const page of pdf.pages) for (const block of page.blocks) {
-      expect(block.top).toBeGreaterThanOrEqual(RESUME_PAGE.margin)
-      expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - RESUME_PAGE.margin)
+      expect(block.top).toBeGreaterThanOrEqual(pdf.appliedStyle!.margin)
+      expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - pdf.appliedStyle!.margin)
       expect(block.height).toBeGreaterThan(0)
     }
   })
@@ -161,20 +162,33 @@ describe('可投递 PDF', () => {
     photo.getContext('2d').fillStyle = '#e32120'
     photo.getContext('2d').fillRect(0, 0, 90, 120)
     const text = readFileSync('examples/resume-templates.txt', 'utf8').trim() + '\n\n其他信息\n' + '参与项目维护，整理接口文档，补充页面测试与组件使用说明。'.repeat(27)
-    const pdf = await createResumePdf(text, '简历.pdf', font, template.id, { dataUrl: photo.toDataURL('image/png'), position: 'right' })
+    const pdf = await createResumePdf(text, '简历.pdf', font, template.id, { dataUrl: photo.toDataURL('image/png'), position: 'right' }, { fitOnePage: true })
     expect(pdf.pageCount).toBe(1)
     const result = await inspect(pdf.file)
     expect(result.count).toBe(1)
     expect(compact(result.text)).toBe(compact(text))
     for (const block of pdf.pages[0].blocks) {
-      expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - RESUME_PAGE.margin)
+      expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - pdf.appliedStyle!.margin)
       if (block.fontSize !== undefined) expect(block.fontSize).toBeGreaterThanOrEqual(8)
     }
   }, 15000)
 
-  it.each(RESUME_TEMPLATES)('$name：内容过多时明确提示精简，不截断内容或生成第二页', async template => {
-    const text = '林沐\n项目经历\n' + '负责 React 组件开发与性能优化，记录接口耗时与问题定位过程。'.repeat(160)
-    await expect(createResumePdf(text, '简历.pdf', font, template.id)).rejects.toThrow('内容仍超出一页')
+  it.each(RESUME_TEMPLATES)('$name：无法适配一页时使用原设置分页，每个字符可定位且仅出现一次', async template => {
+    const text = '林沐\n项目经历\n' + '负责 React\t组件开发与性能优化，记录接口耗时与问题定位过程。'.repeat(185)
+    const pdf = await createResumePdf(text, '简历.pdf', font, template.id, undefined, { fitOnePage: true })
+    const result = await inspect(pdf.file)
+    expect(pdf.pageCount).toBeGreaterThan(1)
+    expect(pdf.pageCount).toBe(result.count)
+    expect(pdf.appliedStyle).toEqual(pdf.style)
+    expect(compact(result.text)).toBe(compact(text))
+    expect(pdf.pages.flatMap(page => page.blocks.map(block => text.slice(block.start, block.end))).join('')).toBe(text.replaceAll('\n', ''))
+    for (const page of pdf.pages) {
+      expect(page.blocks.at(-1)?.kind).not.toBe('heading')
+      for (const block of page.blocks) {
+        expect(block.height).toBeGreaterThan(0)
+        expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - pdf.appliedStyle!.margin + .01)
+      }
+    }
   }, 15000)
 
   it('在换行规范化和控制符清理之后仍能定位到原始编辑范围', async () => {
@@ -196,4 +210,61 @@ describe('可投递 PDF', () => {
     expect(source.range(3, 5)).toEqual({ start: 5, end: 7 })
     await expect(createResumePdf(' \n\u0000', '简历.pdf', font)).rejects.toThrow('不能为空')
   })
+})
+
+describe('自定义排版', () => {
+  it('恢复旧草稿时回退默认值并校验排版范围', () => {
+    expect(sameResumeStyle(undefined, DEFAULT_RESUME_STYLE)).toBe(true)
+    expect(sameResumeStyle({ fontFamily: 'serif' }, DEFAULT_RESUME_STYLE)).toBe(false)
+    expect(normalizeResumeStyle({ fontSize: NaN, lineHeight: -1, margin: 200, accent: 'invalid' })).toEqual({
+      ...DEFAULT_RESUME_STYLE, lineHeight: 1.2, margin: 66,
+    })
+  })
+
+  it('按需使用衬线字体，字号、行距和页边距体现到 PDF 的实际位置', async () => {
+    const data = readFileSync('public/fonts/NotoSerifSC-Regular.ttf')
+    const fetchFont = vi.fn(async () => new Response(data))
+    vi.stubGlobal('fetch', fetchFont)
+    try {
+      const text = '顾雯\n专业技能\n' + '项目开发与维护。'.repeat(12)
+      const pdf = await createResumePdf(text, '简历.pdf', undefined, 'modern', null, {
+        fontFamily: 'serif', fontSize: 12, lineHeight: 1.75, margin: 52, accent: '#356798',
+      })
+      expect(fetchFont).toHaveBeenCalledWith('/fonts/NotoSerifSC-Regular.ttf', expect.anything())
+      expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
+      const [name, heading, body] = pdf.pages[0].blocks
+      expect(name.top).toBe(52)
+      expect(heading.left).toBe(61)
+      expect(body.fontSize).toBe(12)
+      expect(body.height).toBe(12 * 1.75 * 3)
+      expect(body.left).toBe(52)
+    } finally { vi.unstubAllGlobals() }
+  }, 15000)
+
+  it('自然分页保持用户设置，自动适配优先收紧留白，标题不会独自留在页尾', async () => {
+    const text = ['林沐', '工作经历', ...Array(39).fill('负责订单管理、数据复核和接口测试。'), '专业技能', 'SQL、Python'].join('\n')
+    const natural = await createResumePdf(text, '简历.pdf', font, 'modern')
+    expect(natural.pageCount).toBe(2)
+    expect(natural.pages[0].blocks.at(-1)?.kind).not.toBe('heading')
+    const fitted = await createResumePdf(text, '简历.pdf', font, 'modern', undefined, { fitOnePage: true })
+    expect(fitted.pageCount).toBe(1)
+    expect(fitted.appliedStyle!.margin).toBeLessThan(natural.appliedStyle!.margin)
+    expect(fitted.appliedStyle!.fontSize).toBe(natural.appliedStyle!.fontSize)
+    expect(compact((await inspect(fitted.file)).text)).toBe(compact(text))
+  }, 15000)
+
+  it.each(['meowth', 'sidebar', 'modern'] as const)('%s：大字号和宽页边距仍保留标题、长经历、日期及分栏内容', async template => {
+    const entry = '跨区域产品交付项目组 | ' + '供应链协作平台产品交付与测试负责人'.repeat(4) + ' | 2022.07 - 2025.05'
+    const section = ['项目经历', '', entry, '- 对接供应商，推进平台上线交付。']
+    const text = ['林沐', ...Array(6).fill(section).flat()].join('\n')
+    const pdf = await createResumePdf(text, '简历.pdf', font, template, undefined, { margin: 66, fontSize: 13, lineHeight: 2 })
+    expect(compact((await inspect(pdf.file)).text)).toBe(compact(text))
+    for (const page of pdf.pages) {
+      expect(page.blocks.filter(block => block.kind !== 'blank').at(-1)?.kind).not.toBe('heading')
+      for (const block of page.blocks) {
+        expect(block.top + block.height).toBeLessThanOrEqual(RESUME_PAGE.height - 66 + .01)
+        if (block.kind !== 'blank') expect(block.left! + block.width!).toBeLessThanOrEqual(RESUME_PAGE.width - 66 + .01)
+      }
+    }
+  }, 15000)
 })

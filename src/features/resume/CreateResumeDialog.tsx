@@ -1,5 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { ResumeStylePanel } from './ResumeStylePanel'
+import { ResumePreflight } from './ResumePreflight'
+import type { ResumeStyle } from '@/domain/resume-style'
 import { X } from 'lucide-react'
 import { useConfirmation } from '@/hooks/use-confirmation'
 import { useResumePdf } from './hooks/use-resume-pdf'
@@ -28,6 +31,7 @@ const fields = [
 
 export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate }: { initialTemplate?: ResumeTemplateId; source?: ResumeDocument | null; onClose: () => void; onCreated: (document: ResumeDocument, warning?: string) => Promise<void> }) {
   const [restored] = useState(() => source ? null : readCompositionDraft())
+  const [style, setStyle] = useState<ResumeStyle | undefined>(restored?.style ?? source?.pdfStyle)
   const [previewing, setPreviewing] = useState(false)
   const [draftFailed, setDraftFailed] = useState(false)
   const [invalid, setInvalid] = useState<ProfileKey[]>([])
@@ -49,7 +53,7 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
     if (!result.success) previewIssue = result.error.issues[0].message
     else if (cause instanceof Error && cause.message.includes('20000')) previewIssue = cause.message
   }
-  const pdf = useResumePdf(previewText, '新建简历.pdf', !!previewText && !needsPhotoChoice && !photoReading, template, undefined, previewText, selectedPhoto)
+  const pdf = useResumePdf(previewText, '新建简历.pdf', !!previewText && !needsPhotoChoice && !photoReading, template, undefined, previewText, selectedPhoto, style)
   const preview = pdf.artifact ?? (pdf.loading ? pdf.previous : null)
   useEffect(() => {
     if (restored) return
@@ -58,8 +62,8 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
     return () => { active = false }
   }, [raw, restored])
   useEffect(() => {
-    if (!source && dirty && value) setDraftFailed(!saveCompositionDraft({ value, template, photo }))
-  }, [dirty, source, value, template, photo])
+    if (!source && dirty && value) setDraftFailed(!saveCompositionDraft({ value, template, style, photo }))
+  }, [dirty, source, value, template, style, photo])
   useEffect(() => {
     if (!invalid.length) return
     const field = fieldsRef.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
@@ -107,7 +111,7 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
     setBusy(true)
     setError('')
     try {
-      const { document, reuseWarning } = await createComposedResume(value, template, selectedPhoto)
+      const { document, reuseWarning } = await createComposedResume(value, template, selectedPhoto, style)
       if (!source) saveCompositionDraft(null)
       setDirty(false)
       await onCreated(document, reuseWarning)
@@ -158,9 +162,13 @@ export function CreateResumeDialog({ source, onClose, onCreated, initialTemplate
             </section>
           </div>
           <aside className="builder-preview" aria-label="排版与预览">
-            <ResumeTemplatePicker composing value={template} disabled={busy} onChange={next => { setTemplate(next); setDirty(true) }} preview={{ text: previewText, sourceFile: '新建简历.pdf', photo: selectedPhoto }} />
+            <ResumeTemplatePicker composing value={template} disabled={busy} onChange={next => { setTemplate(next); setDirty(true) }} preview={{ text: previewText, sourceFile: '新建简历.pdf', photo: selectedPhoto, style }} />
+            <details className="builder-typesetting">
+              <summary>字体与排版<span>{style?.fitOnePage ? '已开启一页适配' : '一键适配一页'}</span></summary>
+              <ResumeStylePanel style={style} disabled={busy} artifact={pdf.artifact} onChange={next => { setDirty(true); setStyle(next) }} />
+            </details>
             <div className="builder-paper">
-              <p className="flex-none text-label text-text-secondary">{previewIssue || (!previewText ? '模板示例 · 添加经历、简介或技能后预览正文' : pdf.loading ? '正在更新预览…' : '简历预览')}</p>
+              <div className="flex flex-none items-center justify-between text-label text-text-secondary"><span>{previewIssue || (!previewText ? '模板示例 · 添加经历、简介或技能后预览正文' : pdf.loading ? '正在更新预览…' : '简历预览')}</span>{!pdf.error && previewText && !needsPhotoChoice && <ResumePreflight compact text={previewText} baseText={raw} artifact={pdf.artifact} />}</div>
               {previewIssue ? <p className="text-body text-text-secondary">修改后将自动更新预览。</p> : !previewText ? <img src={`/resume-templates/${template}.preview.webp`} alt="所选模板示例" /> :
                 pdf.error ? <p role="alert" className="text-body text-danger">{pdf.error} <button type="button" onClick={pdf.retry} className="underline">重试</button></p> :
                 preview ? <PdfPages file={preview.file} /> : needsPhotoChoice ? <p>请先选择照片。</p> : null}
