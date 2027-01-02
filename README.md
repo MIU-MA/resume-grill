@@ -21,14 +21,14 @@
 | --- | --- |
 | 简历库 | PDF／DOCX／TXT／Markdown、粘贴文字、多份简历；主干与岗位版本关系、版本比较和重新打开 |
 | 简历检查 | 独立检查与逐条修改；技术关键词覆盖雷达、事实补充；复用资料新建简历，支持上传照片 |
-| 简历修改 | 原 PDF 上定位与修改、保留照片和排版；可选八种模板重新排版 |
-| 职位清单 | 已读取岗位的完整列表；按校招／社招、岗位方向、公司和关键词筛选，结果缓存在本机 |
+| 简历修改 | 在原 PDF 上修改，或用八套模板重排，支持多页 PDF 和可编辑的 Word 导出 |
+| 职位清单 | 浏览预置与缓存岗位，多关键词筛选、本地收藏、加入投递清单 |
 | 岗位整理 | 网页提取、多职位选择、CSV／TSV 与招聘正文导入 |
 | AI 找岗位 | 交给 AI 动态读取官网、关键词搜索、失败自动换源；按简历核对匹配依据，支持暂停、继续与重试 |
 | 邮箱投递 | 只填邮箱直接投递；可根据 JD 核对修改、生成岗位版 PDF 并随邮件发送 |
 | BOSS 投递 | 搜索岗位、读取 JD、将原 PDF 转成图片；一次确认后逐个投递，核对招呼与图片回执，可从新标签页查看最近批次 |
 | 官网填写 | 独立扩展填写、资料复用、附件上传、批量任务与多段经历 |
-| 投递记录 | 邮件状态、官网／内推／手动登记；列表与漏斗看板、下一轮面试类型、增删改查与撤销 |
+| 投递记录 | 邮件状态、手动登记、列表与看板、到期跟进和面试日程筛选 |
 | 岗位详情 | 集中查看 JD、投递附件快照、邮件内容、岗位练习与真实面试笔记 |
 | 面试准备 | 选择练习内容、调整优先级、回答要点与准备标记 |
 | 模拟面试 | 按回答追问、单题重答与历史回答、代码／架构草稿、结构提示、计时、语音输入；按面试类型和风格调整追问 |
@@ -78,8 +78,8 @@ BOSS 搜索使用官网登录状态，无需模型 Key。你也可以在官网�
 
 ## 文档
 
-[使用与配置](docs/getting-started.md) · [邮箱投递](docs/email-applications.md) · [官网扩展](docs/website-automation.md) · [官网适配](docs/website-adaptation.md) · [招聘目录](docs/career-directory.md) · [参与开发](CONTRIBUTING.md)
+[使用与配置](docs/getting-started.md) · [简历模板与导出](docs/resume-templates.md) · [投递记录](docs/application-tracking.md) · [邮箱投递](docs/email-applications.md) · [官网扩展](docs/website-automation.md) · [官网适配](docs/website-adaptation.md) · [招聘目录](docs/career-directory.md) · [参与开发](CONTRIBUTING.md)
 
-代码入口在 `src/application/`，业务按模块放在 `src/features/`。投递模块分为职位 `jobs/`、邮件 `mail/`、官网填写 `website/` 和记录 `history/`；AI 找岗位独立放在 `job-assistant/`。模块职责见 [目录说明](src/features/README.md)，开发约定见 [AGENTS.md](AGENTS.md)。
+代码入口在 `src/application/`，业务按模块放在 `src/features/`。投递模块分为职位 `jobs/`、邮件 `mail/`、官网填写 `website/` 和记录 `history/`；AI 找岗位独立放在 `job-assistant/`。按任务查找入口、放置新文件或检查依赖时，参阅[架构与文件命名](docs/architecture.md)、[业务模块说明](src/features/README.md)和[开发约定](AGENTS.md)。
 
 [MIT License](LICENSE)

@@ -15,7 +15,7 @@ import {
   type KnowledgeSort,
   type KnowledgeSourceFilter,
   type KnowledgeStatusFilter,
-} from '@/features/knowledge/knowledge-meta'
+} from './lib/knowledge-meta'
 import { KnowledgeDetail } from '@/features/knowledge/KnowledgeDetail'
 import { KnowledgeToolbar } from '@/features/knowledge/KnowledgeToolbar'
 import { KnowledgeList } from '@/features/knowledge/KnowledgeList'

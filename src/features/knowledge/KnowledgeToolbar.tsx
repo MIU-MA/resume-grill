@@ -5,7 +5,7 @@ import {
   type KnowledgeSort,
   type KnowledgeSourceFilter,
   type KnowledgeStatusFilter,
-} from '@/features/knowledge/knowledge-meta'
+} from './lib/knowledge-meta'
 
 type KnowledgeToolbarProps = {
   query: string

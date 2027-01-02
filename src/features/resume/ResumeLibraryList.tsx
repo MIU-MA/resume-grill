@@ -2,7 +2,7 @@ import { Copy, Download, PencilLine, Trash2, X } from 'lucide-react'
 import type { SavedRecord } from '@/lib/storage'
 import type { ResumeDocument } from '@/features/resume/lib/resume-library'
 
-import { resumeLibraryEntries } from './resume-library-entries'
+import { resumeLibraryEntries } from './lib/resume-library-entries'
 import { useConfirmation } from '@/hooks/use-confirmation'
 import { useRef, useState } from 'react'
 import { useSessionState } from '@/hooks/use-session-state'

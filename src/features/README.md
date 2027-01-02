@@ -14,7 +14,16 @@
 | `settings` | 统一设置入口、模型与邮箱配置、本机及扩展连接诊断 |
 | `workspace` | 工作台导航、侧栏与页面布局 |
 
-组件使用 `PascalCase.tsx`，业务 Hook 放在 `hooks/use-*.ts`，业务逻辑放在 `lib/*.ts`。模块内已有职责明确的独立文件可以保留，不需要为了层级统一再套目录。测试与被测文件放在一起。
+组件使用 `PascalCase.tsx`，业务 Hook 放在 `hooks/use-*.ts`，业务逻辑放在 `lib/*.ts`。组件旁可以保留 `*-types.ts`、`*-context.ts` 和 `*.test.ts`。命名示例及跨模块依赖见[架构与文件命名](../../docs/architecture.md)。
+
+## 简历模块
+
+| 场景 | 主要文件 |
+| --- | --- |
+| 简历库与版本 | `ResumeLibraryList.tsx` 显示列表，`lib/resume-library-entries.ts` 合并文档与记录，`lib/resume-revision.ts` 创建新版本和下载文件 |
+| 选取要点 | `ResumeCandidateList.tsx` 显示候选项，`lib/review-candidates.ts` 负责提取与分组 |
+| 编辑正文 | `ResumeDocumentEditor.tsx` 编辑内容，`lib/revision-ranges.ts` 定位段落并计算文本差异 |
+| 选择模板 | `ResumeTemplatePicker.tsx` 处理选择，`lib/template-categories.ts` 维护分类 |
 
 ## 投递模块
 

@@ -1,5 +1,5 @@
 import type { WrappedPdfiumModule } from '@embedpdf/pdfium'
-import { alignRevisionLines, mapRevisionTarget } from '../resume-revision'
+import { alignRevisionLines, mapRevisionTarget } from './revision-ranges'
 import { resumeLayoutParagraphs } from './resume-pdf-entries'
 import { resumePdfSource } from './resume-pdf-offsets'
 import { embedResumeFont } from './resume-pdf-font'

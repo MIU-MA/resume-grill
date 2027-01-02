@@ -12,6 +12,6 @@ export default defineConfig({
     // Font rendering and DOM workers compete for CPU/memory on high-core hosts.
     maxWorkers: 4,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 })

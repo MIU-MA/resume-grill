@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext } from 'react'
 
 export type SettingsTab = 'model' | 'mail' | 'local'
 export type ShellApi = {
@@ -6,4 +6,3 @@ export type ShellApi = {
   openNav: () => void
 }
 export const ShellContext = createContext<ShellApi>({ openSettings: () => undefined, openNav: () => undefined })
-export function useAppShell() { return useContext(ShellContext) }

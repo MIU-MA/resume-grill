@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { parseResumeStructure } from '@/domain/resume-structure'
-import { createReviewCandidates, groupCandidates, includeReviewLine } from './resume-review-utils'
+import { createReviewCandidates, groupCandidates, includeReviewLine } from './review-candidates'
 
 const text = '技术能力\n前端：React、TypeScript\n项目经历\n订单模块：使用 React 实现筛选、分页与异常处理。\n实习经历\n需求与接口联调\n教育背景\n示例大学 本科'
 it('旧草稿只有技能要点时仍展示项目、实习和教育原文，不改动旧选择', () => {

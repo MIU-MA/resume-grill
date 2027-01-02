@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changedRevisionRanges, editableRevisionRange, findRevisionTargets, mapRevisionTarget, replaceRevisionTarget } from './resume-revision'
+import { changedRevisionRanges, editableRevisionRange, findRevisionTargets, mapRevisionTarget, replaceRevisionTarget } from './revision-ranges'
 
 describe('可视化段落修改', () => {
   it('替换段落时保留下一段的换行分隔符', () => {

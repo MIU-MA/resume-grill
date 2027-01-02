@@ -1,12 +1,16 @@
 # 参与开发
 
-欢迎提交可复现的 Bug、官网适配证据和小范围改进。目录、命名与依赖规则见 [AGENTS.md](AGENTS.md)。
+欢迎提交可复现的 Bug、官网适配证据和小范围改进。新增文件前先看[架构与文件命名](docs/architecture.md)和[业务模块说明](src/features/README.md)。日常开发约定见 [AGENTS.md](AGENTS.md)。
 
 ## 本地准备
 
 使用 Node.js 24，运行 `npm ci`。只调试网页运行 `npm run dev`；需要本机执行器时运行 `npm run dev:local`，不要与前者同时启动。退出时按 Ctrl+C。
 
 用 [examples](examples/README.md) 中的材料测试。不要提交真实简历、联系方式、API Key、邮箱授权码、连接码或 `.mail-agent/`。漏洞请按 [SECURITY.md](SECURITY.md) 私下报告。
+
+## 新增或移动文件
+
+先运行 `npm run check:architecture` 检查命名、目录归属、导入路径和依赖边界。用 `npm test -- scripts/architecture` 可单独验证规则。新增检查时同时提供合法与违规示例，保持 Windows 和 Linux 行为一致。
 
 ## 提交改动
 

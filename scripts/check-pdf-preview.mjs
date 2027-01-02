@@ -33,7 +33,7 @@ createRoot(document.getElementById('root')).render(mode.startsWith('workspace') 
 import {useState} from 'react';
 import {parseResumeStructure} from './src/domain/resume-structure';
 import {tailoringSections} from './src/domain/resume-tailoring';
-import {createReviewCandidates,groupCandidates} from './src/features/resume/resume-review-utils';
+import {createReviewCandidates,groupCandidates} from './src/features/resume/lib/review-candidates';
 export function useResumeReview(){
 const text=window.resumeText; const sections=parseResumeStructure(text), candidates=createReviewCandidates(text);
 const [tab,setTab]=useState(window.fixture==='workspace-diagnosis'?'diagnosis':window.fixture==='workspace-structure'?'structure':'raw');

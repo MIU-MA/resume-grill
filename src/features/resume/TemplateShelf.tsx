@@ -7,7 +7,7 @@ import { RESUME_TEMPLATES, templateLabel, type ResumeTemplateId } from '@/domain
 import { useSessionState } from '@/hooks/use-session-state'
 import { ResumeTemplatePicker } from './ResumeTemplatePicker'
 import { TemplateCategories } from './TemplateCategories'
-import { templatesFor, validCategory, type TemplateCategory } from './template-categories'
+import { templatesFor, validCategory, type TemplateCategory } from './lib/template-categories'
 
 const templates = ['classic', 'brilliant', 'meowth', 'sidebar', 'typst', 'persian', 'modern', 'compact']
   .map(id => RESUME_TEMPLATES.find(template => template.id === id)!)

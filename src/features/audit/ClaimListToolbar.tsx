@@ -1,4 +1,4 @@
-import { CLAIM_FILTERS, type ClaimFilter } from '@/features/audit/claim-list-types'
+import { CLAIM_FILTERS, type ClaimFilter } from './lib/claim-filters'
 
 type ClaimListToolbarProps = {
   filter: ClaimFilter

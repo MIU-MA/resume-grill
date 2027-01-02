@@ -1,6 +1,6 @@
 # 仓库开发约定
 
-本项目是本地优先的求职工作台。后续新增功能、修复和重构都遵循以下约定。
+本项目是本地优先的求职工作台。后续新增功能、修复和重构都遵循以下约定。按任务查找代码入口、命名示例与例外时，先读[架构与文件命名](docs/architecture.md)。
 
 ## 目录与职责
 
@@ -9,7 +9,7 @@
 - `src/features/<模块>/` 放该业务的视图和组件；业务专用 Hook 放在 `hooks/`，解析、存储、请求、提示词和导出逻辑放在 `lib/`。`applications/` 按 `jobs/`（职位）、`mail/`（邮件）、`website/`（官网填写）、`history/`（投递记录）归属；各组内部沿用 `hooks/`、`lib/`，根目录仅保留跨任务工作台、添加入口与集成测试。
 - 找岗位的界面、任务执行和 Hook 归入 `features/job-assistant/`；独立简历检查归入 `features/resume/`。`application/` 只协调导航和跨模块流程，不承接具体业务组件；业务 Hook 使用最小参数契约，不依赖整个应用状态。
 - `src/domain/` 放共享业务数据、校验和纯规则；不得依赖 React、浏览器存储、Node 服务或上层模块。
-- `src/components/ui/` 和 `src/hooks/` 只放与业务无关的通用控件和交互 Hook。
+- `src/components/ui/`、`src/components/layout/` 和 `src/hooks/` 只放与业务无关的通用控件、布局和交互 Hook。
 - `src/lib/` 只放跨模块基础设施，如共用浏览器存储、模型设置、服务限流与 URL 安全检查；不得依赖应用入口或业务模块。
 - `src/providers/` 放模型适配器；`src/mail-agent/` 放独立的 Node 邮件执行器。浏览器代码不得导入执行器实现。
 - `src/browser-agent/` 放本机浏览器的连接与采集实现，不依赖浏览器业务视图；页面与扩展不得导入该目录的 Node 实现。
@@ -21,7 +21,8 @@
 - 优先归属到实际业务模块；确认有多个消费者后，才把纯规则提升到 `domain/`，或把基础设施提升到 `lib/`。纯函数并不自动属于通用目录。
 - 通用层不得反向依赖业务模块。业务模块不得在运行时导入 `application/`；编排契约可使用 `import type`，共享业务契约应放在 `domain/`。
 - 跨模块引用明确文件；不增加 `index.ts` 汇总导出，不引入循环依赖。跨多个模块的用户流程放到 `application/` 编排。
-- React 组件用 `PascalCase.tsx`；Hook 用 `use-kebab-case.ts`；其他文件用 `kebab-case.ts`。测试与被测文件同目录，使用 `*.test.ts`。
+- 源码目录使用小写短横线。React 组件用 `PascalCase.tsx`，Hook 用 `hooks/use-kebab-case.ts`，包含 JSX 的 Hook 可用 `.tsx`。业务逻辑用 `lib/kebab-case.ts`，视图类型和上下文可与组件相邻，分别用 `*-types.ts`、`*-context.ts`。路由沿用 Next.js 文件约定。
+- 测试与被测文件同目录，使用小写短横线和 `.test.ts` 后缀。跨文件测试按场景命名。导入路径大小写须匹配磁盘。
 - 组件负责展示和交互协调。持久化、附件编码、接口请求和复杂规则应有明确的独立职责，避免堆进页面组件。
 - 重复交互优先复用已有实现：设置开关使用 `useSettingsDialog`，删除撤销使用 `useUndoQueue` 和 `UndoNotice`。投递工作台通过业务操作保存与发送，不在 JSX 中复制快照写入流程；Hook 仅暴露消费者实际使用的状态与操作。
 - 迁移文件时同步正式代码、测试和 mock 的导入；保持数据存储键、附件版本、队列语义和现有行为，除非任务明确要求改变。
@@ -50,4 +51,4 @@ npm test
 npm run build
 ```
 
-`check:architecture` 会检查本地导入是否有效、分层边界和运行时循环依赖；CI 同样执行。新增异步存储逻辑时，验证写入顺序和失败恢复；验证不接触真实邮箱或模型账户。
+`check:architecture` 检查文件命名、目录归属、源码导入路径与大小写、分层依赖和运行时循环。CI 同样执行。目录命名与依赖检查的正反例都放在 `scripts/architecture/`。变更规则时同步更新对应测试。新增异步存储逻辑时，验证写入顺序和失败恢复；验证不接触真实邮箱或模型账户。

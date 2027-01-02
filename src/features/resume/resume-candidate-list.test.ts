@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { parseResumeStructure } from '@/domain/resume-structure'
 import { ResumeCandidateList } from './ResumeCandidateList'
 import { ResumeReviewSidebar } from './ResumeReviewSidebar'
-import { createReviewCandidates, groupCandidates, includeReviewLine } from './resume-review-utils'
+import { createReviewCandidates, groupCandidates, includeReviewLine } from './lib/review-candidates'
 
 it('缓存只有技能时仍能导航到其他章节、查看原文并手动补充练习', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

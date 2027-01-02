@@ -9,7 +9,7 @@ import {
 } from '@/domain/resume-schema'
 import { ClaimBatchActions } from '@/features/audit/ClaimBatchActions'
 import { ClaimListToolbar } from '@/features/audit/ClaimListToolbar'
-import type { ClaimFilter } from '@/features/audit/claim-list-types'
+import type { ClaimFilter } from './lib/claim-filters'
 import { WEAK_SCORE_THRESHOLD, type ClaimProgress } from '@/domain/risk'
 
 type Props = {

@@ -11,7 +11,7 @@ import { PdfPages } from './PdfPages'
 
 import type { ResumeStyle } from '@/domain/resume-style'
 import { TemplateCategories } from './TemplateCategories'
-import { templatesFor, type TemplateCategory } from './template-categories'
+import { templatesFor, type TemplateCategory } from './lib/template-categories'
 
 type Preview = { style?: ResumeStyle; text: string; sourceFile: string; photo?: ResumePhoto | null }
 type Props = {

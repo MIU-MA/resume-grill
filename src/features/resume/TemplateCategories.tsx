@@ -1,4 +1,4 @@
-import { templateCategories, type TemplateCategory } from './template-categories'
+import { templateCategories, type TemplateCategory } from './lib/template-categories'
 
 export function TemplateCategories({ value, onSelect }: { value: TemplateCategory; onSelect: (category: TemplateCategory) => void }) {
   return <div className="template-categories" role="group" aria-label="按求职方向筛选模板">
